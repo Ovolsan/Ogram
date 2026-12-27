@@ -275,14 +275,50 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          sparse-checkout: native/Cargo.toml
-          sparse-checkout-cone-mode: false
+          fetch-depth: 0
 
       # The tag comes from the version in native/Cargo.toml, e.g. v0.2.0.
       - name: Read version
         id: version
         shell: bash
         run: echo "value=$(grep -m1 '^version' native/Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Build release notes
+        shell: bash
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          {
+            echo "## Что нового / What's New"
+            if [ -n "$prev" ]; then
+              git log "$prev..HEAD" --no-merges --pretty=format:'- %s'
+            else
+              git log -n 10 --no-merges --pretty=format:'- %s'
+            fi
+            echo
+            echo
+            cat <<'EOF'
+          ---
+
+          Какой файл скачать:
+          - `oxigram-windows-x64-…-setup.exe` — Windows 10/11, 64 бита (обычный ПК)
+          - `oxigram-windows-x86-…-setup.exe` — Windows 10/11, 32 бита
+          - `oxigram-windows-arm64-…-setup.exe` — Windows 11 на ARM (Snapdragon, Surface Pro X)
+          - `oxigram-linux-x64-….deb` / `oxigram-linux-arm64-….deb` — Ubuntu, Debian, Mint (Ubuntu 20.04 / Debian 11 и новее; x64 и arm64)
+          - `oxigram-linux-x64-….AppImage` / `oxigram-linux-arm64-….AppImage` — другие дистрибутивы (`chmod +x`, затем запустить); нужен glibc 2.31+
+          - `oxigram-macos-apple-silicon-….dmg` — Mac на M1/M2/M3/M4 (macOS 11+)
+          - `oxigram-macos-intel-….dmg` — Mac на Intel (macOS 10.13 High Sierra и новее)
+
+          Портативные сборки — без установщика, просто распаковать и запустить:
+          - `oxigram-windows-x64-portable.zip` (и x86 / arm64) — тот же exe, рядом лежит файл `portable`, поэтому ключи API, сессия, настройки и кэш хранятся **в этой же папке**;
+          - `oxigram-linux-x64-portable.tar.gz` (и `arm64`) — бинарник, те же системные библиотеки, что у .deb.
+
+          Сборки без цифровой подписи:
+          - Windows: если SmartScreen предупреждает — «Подробнее» → «Выполнить в любом случае».
+          - macOS: при первом запуске правый клик по Oxigram → «Открыть».
+
+          <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" height="40" alt="Made with Slint"></a>
+          EOF
+          } > release-notes.md
 
       - uses: actions/download-artifact@v7
         with:
@@ -304,22 +340,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
-          body: |
-            Какой файл скачать:
-            - `oxigram-windows-x64-…-setup.exe` — Windows 10/11, 64 бита (обычный ПК)
-            - `oxigram-windows-x86-…-setup.exe` — Windows 10/11, 32 бита
-            - `oxigram-windows-arm64-…-setup.exe` — Windows 11 на ARM (Snapdragon, Surface Pro X)
-            - `oxigram-linux-x64-….deb` / `oxigram-linux-arm64-….deb` — Ubuntu, Debian, Mint (Ubuntu 20.04 / Debian 11 и новее; x64 и arm64)
-            - `oxigram-linux-x64-….AppImage` / `oxigram-linux-arm64-….AppImage` — другие дистрибутивы (`chmod +x`, затем запустить); нужен glibc 2.31+ (ALT p10, Fedora 33 и новее)
-            - `oxigram-macos-apple-silicon-….dmg` — Mac на M1/M2/M3/M4 (macOS 11+)
-            - `oxigram-macos-intel-….dmg` — Mac на Intel (macOS 10.13 High Sierra и новее)
-
-            Портативные сборки — без установщика, просто распаковать и запустить:
-            - `oxigram-windows-x64-portable.zip` (и x86 / arm64) — тот же exe, рядом лежит файл `portable`, поэтому ключи API, сессия, настройки и кэш хранятся **в этой же папке**: папку можно положить на флешку и носить с собой;
-            - `oxigram-linux-x64-portable.tar.gz` (и `arm64`) — бинарник, те же системные библиотеки, что у .deb (GTK 3, libayatana-appindicator, ALSA).
-
-            Сборки без цифровой подписи:
-            - Windows: если SmartScreen предупреждает — «Подробнее» → «Выполнить в любом случае».
-            - macOS: при первом запуске правый клик по Oxigram → «Открыть» (или Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть»).
-
-            <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" height="40" alt="Made with Slint"></a>
+          body_path: release-notes.md
