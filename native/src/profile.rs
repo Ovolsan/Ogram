@@ -2,8 +2,10 @@
 //! avatar, title, subtitle, username, about, phone and the mute switch.
 //! Content follows `src/views/InfoPanel.svelte` of the WebView build.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use oxigram_core::chats::{self, PeerInfo};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use oxigram_core::{tr, trn};
 
@@ -11,6 +13,10 @@ use crate::{AppWindow, ProfileLine, SharedItem, SharedTab, format, run, tg, ui, 
 
 /// The column's avatar is drawn at this size, in logical pixels.
 const PHOTO_PX: f32 = 120.0;
+/// Square thumbnail size for the 3-column profile media grid (~43 KB per tile).
+const GRID_THUMB_PX: u32 = 104;
+/// Bumped whenever the profile media tab changes or reloads so stale thumb tasks stop.
+static MEDIA_SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub fn open() {
     if let Some(ui) = ui() {
@@ -44,6 +50,7 @@ pub fn chat_changed() {
 
 /// Fills the column from the chat's list row at once, then from the full profile.
 fn load() {
+    MEDIA_SEQ.fetch_add(1, Ordering::Relaxed);
     let Some(Some((peer, generation))) = with_app(|app| {
         let peer = app.chat?;
         let ui = app.ui.upgrade()?;
@@ -158,15 +165,28 @@ fn shared_item(row: &oxigram_core::store::chats::MessageRow, kind: &str) -> Shar
     if !row.sender_name.is_empty() {
         meta = format!("{} · {meta}", row.sender_name);
     }
+    let duration = if (kind == "video" || kind == "gif") && row.duration > 0 {
+        format!("{}:{:02}", row.duration / 60, row.duration % 60)
+    } else {
+        String::new()
+    };
     SharedItem {
         id: row.id,
         title: title.into(),
         subtitle: meta.into(),
         kind: kind.into(),
+        thumb: slint::Image::default(),
+        has_thumb: false,
+        duration: duration.into(),
     }
 }
 
+fn is_grid_kind(kind: &str) -> bool {
+    matches!(kind, "photo" | "video" | "gif")
+}
+
 fn load_media(peer: i64, kind: String, generation: u64) {
+    let seq = MEDIA_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
     if let Some(ui) = ui() {
         ui.set_info_media_kind(kind.as_str().into());
         ui.set_info_media_loading(true);
@@ -176,8 +196,9 @@ fn load_media(peer: i64, kind: String, generation: u64) {
     run(
         async move { chats::shared_media(tg(), peer, &kind_req, None, 30).await },
         move |res| {
+            let mut thumb_jobs = Vec::new();
             with_app(|app| {
-                if app.generation != generation {
+                if app.generation != generation || MEDIA_SEQ.load(Ordering::Relaxed) != seq {
                     return;
                 }
                 let Some(ui) = app.ui.upgrade() else { return };
@@ -187,8 +208,62 @@ fn load_media(peer: i64, kind: String, generation: u64) {
                 ui.set_info_media_loading(false);
                 if let Ok(rows) = res {
                     let items: Vec<SharedItem> = rows.iter().map(|r| shared_item(r, &kind)).collect();
+                    if is_grid_kind(&kind) {
+                        thumb_jobs = items.iter().enumerate().map(|(idx, it)| (idx, it.id)).collect();
+                    }
                     ui.set_info_media_items(ModelRc::new(VecModel::from(items)));
                 }
+            });
+            for (idx, msg_id) in thumb_jobs {
+                load_grid_thumb(peer, kind.clone(), generation, seq, idx, msg_id);
+            }
+        },
+    );
+}
+
+fn load_grid_thumb(peer: i64, kind: String, generation: u64, seq: u64, idx: usize, msg_id: i32) {
+    run(
+        async move {
+            if MEDIA_SEQ.load(Ordering::Relaxed) != seq {
+                return None;
+            }
+            let path = chats::message_image(tg(), peer, msg_id).await.ok()?;
+            tokio::task::spawn_blocking(move || {
+                let pic = crate::pictures::open_image(path).ok()?;
+                let thumb = pic.resize_to_fill(
+                    GRID_THUMB_PX,
+                    GRID_THUMB_PX,
+                    image::imageops::FilterType::Triangle,
+                );
+                Some(thumb.to_rgba8())
+            })
+            .await
+            .ok()
+            .flatten()
+        },
+        move |pixels| {
+            let Some(pixels) = pixels else { return };
+            with_app(|app| {
+                if app.generation != generation || MEDIA_SEQ.load(Ordering::Relaxed) != seq {
+                    return;
+                }
+                let Some(ui) = app.ui.upgrade() else { return };
+                if !ui.get_info_open() || ui.get_info_media_kind().as_str() != kind {
+                    return;
+                }
+                let model = ui.get_info_media_items();
+                let Some(mut item) = model.row_data(idx) else { return };
+                if item.id != msg_id {
+                    return;
+                }
+                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                    pixels.as_raw(),
+                    pixels.width(),
+                    pixels.height(),
+                );
+                item.thumb = slint::Image::from_rgba8(buffer);
+                item.has_thumb = true;
+                model.set_row_data(idx, item);
             });
         },
     );

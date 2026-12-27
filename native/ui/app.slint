@@ -125,6 +125,9 @@ export struct SharedItem {
     title: string,
     subtitle: string,
     kind: string,
+    thumb: image,
+    has-thumb: bool,
+    duration: string,
 }
 
 export struct BotCommandItem {
@@ -6533,7 +6536,59 @@ export component AppWindow inherits Window {
                                 vertical-alignment: center;
                             }
                         }
-                        if root.info-media-items.length > 0: HorizontalLayout {
+                        if root.info-media-items.length > 0 && (root.info-media-kind == "photo" || root.info-media-kind == "video" || root.info-media-kind == "gif"): HorizontalLayout {
+                            padding-left: Theme.webk ? 10px : 8px;
+                            padding-right: Theme.webk ? 10px : 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                property <length> gap: 3px;
+                                property <length> cell: max(40px, (self.width - 2 * self.gap) / 3);
+                                property <int> rows: Math.ceil(root.info-media-items.length / 3);
+                                height: self.rows * self.cell + max(0, self.rows - 1) * self.gap;
+                                border-radius: Theme.webk ? 14px : 8px;
+                                background: transparent;
+                                clip: true;
+                                for item[idx] in root.info-media-items: Rectangle {
+                                    property <int> gx: Math.mod(idx, 3);
+                                    property <int> gy: Math.floor(idx / 3);
+                                    x: self.gx * (parent.cell + parent.gap);
+                                    y: self.gy * (parent.cell + parent.gap);
+                                    width: parent.cell;
+                                    height: parent.cell;
+                                    background: Theme.input;
+                                    clip: true;
+                                    if item.has-thumb: Image {
+                                        source: item.thumb;
+                                        width: parent.width;
+                                        height: parent.height;
+                                        image-fit: cover;
+                                    }
+                                    if item.duration != "": Rectangle {
+                                        x: 5px;
+                                        y: 5px;
+                                        width: dur-txt.preferred-width + 8px;
+                                        height: 17px;
+                                        border-radius: 5px;
+                                        background: #000000a6;
+                                        dur-txt := Text {
+                                            text: item.duration;
+                                            color: white;
+                                            font-size: 10.5px;
+                                            font-weight: 600;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.info-media-open(item.id, item.kind);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.info-media-items.length > 0 && root.info-media-kind != "photo" && root.info-media-kind != "video" && root.info-media-kind != "gif": HorizontalLayout {
                             padding-left: Theme.webk ? 10px : 0px;
                             padding-right: Theme.webk ? 10px : 0px;
                             Rectangle {
