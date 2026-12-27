@@ -2104,6 +2104,12 @@ msgstr "{} — открыть в Telegram"
 msgid "Copied"
 msgstr "Скопировано"
 
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Code copied"
+msgstr "Код скопирован"
+
 msgid "This button works only in the Telegram app"
 msgstr "Эта кнопка работает только в приложении Telegram"
 

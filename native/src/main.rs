@@ -1702,7 +1702,12 @@ impl App {
         let reaction_rows = self.reaction_rows(&parts);
         // Links only for a single message's text (an album caption keeps plain text).
         let expanded = self.expanded_quotes.contains(&m.id);
-        let rich = if parts.len() == 1 && (!has_spoiler || revealed) {
+        let blocks = if parts.len() == 1 && (!has_spoiler || revealed) {
+            links::split_blocks(&text, &m.entities, m.id, expanded)
+        } else {
+            slint::ModelRc::default()
+        };
+        let rich = if blocks.row_count() == 0 && parts.len() == 1 && (!has_spoiler || revealed) {
             links::markdown_for_message(&text, &m.entities, Some(m.id), expanded)
                 .and_then(|md| slint::StyledText::from_markdown(&md).ok())
         } else {
@@ -1738,6 +1743,7 @@ impl App {
             // Links: drawn through StyledText; plain Text otherwise.
             rich: rich.clone().unwrap_or_default(),
             linked: rich.is_some(),
+            blocks,
             reply: quote.is_some(),
             reply_who: quote.as_ref().map(|q| q.0.clone()).unwrap_or_default().into(),
             reply_text: quote.map(|q| q.1).unwrap_or_default().into(),

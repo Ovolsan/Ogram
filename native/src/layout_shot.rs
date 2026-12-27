@@ -235,8 +235,10 @@ fn readme_shot() {
     ])));
     ui.set_archived_count(18);
     ui.set_archived_label("18 chats".into());
+    let ver = env!("CARGO_PKG_VERSION");
+    let news_preview = format!("v{ver} is live with rich formatting");
     let dialogs = vec![
-        ("Oxigram News", "O", "v0.5.2 is live with rich formatting", "14:20", 0, true, false, 1i64),
+        ("Oxigram News", "O", news_preview.as_str(), "14:20", 0, true, false, 1i64),
         ("Rust Devs", "R", "Anyone tried Slint 1.19 yet?", "14:05", 5, false, true, 2),
         ("Alex", "A", "Sent the release build", "13:48", 0, false, false, 3),
         ("Design Chat", "D", "Those rounded rows look crisp", "12:11", 2, false, false, 4),
@@ -265,7 +267,7 @@ fn readme_shot() {
     ui.set_chat_color(crate::format::avatar_color(1));
     ui.set_chat_subtitle("1.2K subscribers".into());
     ui.set_chat_can_post(true);
-    ui.set_update_version("0.5.2".into());
+    ui.set_update_version(ver.into());
     ui.set_update_level("major".into());
 
     let intro = "Welcome to Oxigram — native Rust & Slint client.\nSupports bold, underline, inline code, and quotes:\n~15 MB RAM with zero Electron or WebView.\nDetails at github.com/Timon2306/oxigram";
@@ -329,7 +331,7 @@ fn readme_shot() {
             time: "14:20".into(),
             files: ModelRc::new(VecModel::from(vec![crate::FileItem {
                 id: 3,
-                name: "oxigram-v0.5.2-notes.pdf".into(),
+                name: format!("oxigram-v{ver}-notes.pdf").into(),
                 ext: "PDF".into(),
                 size: "248 KB".into(),
                 state: 0,
@@ -405,5 +407,65 @@ fn readme_shot() {
         ui.set_settings_language_open(false);
         ui.set_settings_open(false);
         crate::i18n::set_language("en");
+        // Preview issue #51 (editing preserves underline, quote, hidden link, code language)
+        // and issue #52 (code block header with language + Copy button, click-to-copy inline code).
+        let code_text = "Run cargo check or build:\nfn main() {\n    println!(\"hi\");\n}\nPlain block:\necho ok";
+        let span_in = |text: &str, kind: &str, needle: &str, target: Option<&str>| {
+            let byte_start = text.find(needle).unwrap();
+            let offset = text[..byte_start].encode_utf16().count() as i32;
+            let length = needle.encode_utf16().count() as i32;
+            oxigram_core::store::chats::Entity {
+                kind: kind.into(),
+                offset,
+                length,
+                target: target.map(Into::into),
+            }
+        };
+        let code_entities = [
+            span_in(code_text, "code", "cargo check", None),
+            span_in(code_text, "pre", "fn main() {\n    println!(\"hi\");\n}", Some("rust")),
+            span_in(code_text, "pre", "echo ok", None),
+        ];
+        let code_blocks = crate::links::split_blocks(code_text, &code_entities, 10, true);
+        let edit_src = "hello world\nSee Oxigram docs";
+        let edit_entities = [
+            span_in(edit_src, "quote", "hello world", None),
+            span_in(edit_src, "underline", "hello world", None),
+            span_in(edit_src, "textUrl", "Oxigram", Some("https://github.com/Timon2306/oxigram")),
+        ];
+        let edit_md = crate::links::markdown_for_message(edit_src, &edit_entities, Some(11), true).unwrap();
+        let edit_rich = slint::StyledText::from_markdown(&edit_md).unwrap();
+        let restored = crate::messages::to_markup(edit_src, &edit_entities);
+        ui.set_messages(ModelRc::new(VecModel::from(vec![
+            crate::MessageItem {
+                id: 10,
+                text: code_text.into(),
+                blocks: code_blocks,
+                multiline: true,
+                wide: true,
+                tail: true,
+                time: "16:28".into(),
+                ..Default::default()
+            },
+            crate::MessageItem {
+                id: 11,
+                text: edit_src.into(),
+                rich: edit_rich,
+                linked: true,
+                multiline: true,
+                outgoing: true,
+                tail: true,
+                time: "16:29".into(),
+                ..Default::default()
+            },
+        ])));
+        save(&window, 1280, 760, &out_dir.join("screenshot-issue52.png"));
+        ui.set_bar_mode("edit".into());
+        ui.set_bar_title("Editing".into());
+        ui.set_bar_text("hello world".into());
+        ui.invoke_set_composer(restored.into());
+        save(&window, 1280, 760, &out_dir.join("screenshot-issue51.png"));
+        ui.set_bar_mode("".into());
+        ui.invoke_set_composer("".into());
     }
 }

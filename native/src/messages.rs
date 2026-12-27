@@ -457,17 +457,6 @@ impl App {
 /// Inverse of the formatting parser: puts the markup marks back around the
 /// formatted spans so an edit keeps them. Entity offsets count UTF-16 units.
 pub(crate) fn to_markup(text: &str, entities: &[Entity]) -> String {
-    fn mark(kind: &str) -> Option<&'static str> {
-        Some(match kind {
-            "bold" => "**",
-            "italic" => "__",
-            "strike" => "~~",
-            "spoiler" => "||",
-            "code" => "`",
-            "pre" => "```",
-            _ => return None,
-        })
-    }
     // Byte index of every UTF-16 unit; units inside a char map to its end.
     let mut at_unit: Vec<usize> = Vec::with_capacity(text.len() + 1);
     for (byte, ch) in text.char_indices() {
@@ -479,18 +468,75 @@ pub(crate) fn to_markup(text: &str, entities: &[Entity]) -> String {
     at_unit.push(text.len());
     let byte_at = |unit: i32| at_unit[usize::try_from(unit).unwrap_or(0).min(at_unit.len() - 1)];
 
-    let mut inserts: Vec<(usize, &str, bool)> = Vec::new();
+    let mut inserts: Vec<(usize, String, u8)> = Vec::new();
     for e in entities {
-        let Some(mark) = mark(&e.kind) else { continue };
-        inserts.push((byte_at(e.offset), mark, true));
-        inserts.push((byte_at(e.offset.saturating_add(e.length)), mark, false));
+        let start = byte_at(e.offset);
+        let end = byte_at(e.offset.saturating_add(e.length));
+        if start >= end {
+            continue;
+        }
+        // Ordering at the same byte offset (sorted back-to-front, so higher rank
+        // is inserted earlier and ends up further to the right):
+        //   0 = closing mark, 1 = quote prefix (`> ` / `>> `), 2 = opening mark.
+        match e.kind.as_str() {
+            "bold" => {
+                inserts.push((start, "**".into(), 2));
+                inserts.push((end, "**".into(), 0));
+            }
+            "italic" => {
+                inserts.push((start, "__".into(), 2));
+                inserts.push((end, "__".into(), 0));
+            }
+            "underline" => {
+                inserts.push((start, "<u>".into(), 2));
+                inserts.push((end, "</u>".into(), 0));
+            }
+            "strike" => {
+                inserts.push((start, "~~".into(), 2));
+                inserts.push((end, "~~".into(), 0));
+            }
+            "spoiler" => {
+                inserts.push((start, "||".into(), 2));
+                inserts.push((end, "||".into(), 0));
+            }
+            "code" => {
+                inserts.push((start, "`".into(), 2));
+                inserts.push((end, "`".into(), 0));
+            }
+            "pre" => {
+                let open = match e.target.as_deref().filter(|l| !l.trim().is_empty()) {
+                    Some(lang) => format!("```{}\n", lang.trim()),
+                    None => "```".to_owned(),
+                };
+                inserts.push((start, open, 2));
+                inserts.push((end, "```".into(), 0));
+            }
+            "textUrl" => {
+                if let Some(url) = e.target.as_deref().filter(|u| !u.trim().is_empty()) {
+                    inserts.push((start, "[".into(), 2));
+                    inserts.push((end, format!("]({})", url.trim()), 0));
+                }
+            }
+            "quote" | "collapsedQuote" => {
+                let prefix = if e.kind == "collapsedQuote" { ">> " } else { "> " };
+                let mut pos = start;
+                while pos < end {
+                    inserts.push((pos, prefix.into(), 1));
+                    match text[pos..end].find('\n') {
+                        Some(rel) => pos += rel + 1,
+                        None => break,
+                    }
+                }
+            }
+            _ => {}
+        }
     }
-    // Back to front, so earlier positions stay valid; at one position the
-    // opening mark is applied first and so ends up after the closing one.
+    // Back to front, so earlier positions stay valid; at one position,
+    // opening marks (2) are applied first, then quote prefixes (1), then closing marks (0).
     inserts.sort_by(|a, b| b.0.cmp(&a.0).then(b.2.cmp(&a.2)));
     let mut out = text.to_owned();
     for (at, mark, _) in inserts {
-        out.insert_str(at, mark);
+        out.insert_str(at, &mark);
     }
     out
 }
@@ -532,5 +578,27 @@ mod tests {
     fn unknown_kinds_and_overflow_are_safe() {
         assert_eq!(to_markup("abc", &[entity("url", 0, 3)]), "abc");
         assert_eq!(to_markup("abc", &[entity("bold", 1, 50)]), "a**bc**");
+    }
+
+    #[test]
+    fn keeps_underline_quotes_links_and_pre_language() {
+        let q = [entity("quote", 0, 5), entity("underline", 0, 5)];
+        assert_eq!(to_markup("hello", &q), "> <u>hello</u>");
+        let cq = [entity("collapsedQuote", 0, 5)];
+        assert_eq!(to_markup("a\nb\nc", &cq), ">> a\n>> b\n>> c");
+        let link = [Entity {
+            kind: "textUrl".into(),
+            offset: 4,
+            length: 4,
+            target: Some("https://example.com".into()),
+        }];
+        assert_eq!(to_markup("see here now", &link), "see [here](https://example.com) now");
+        let pre = [Entity {
+            kind: "pre".into(),
+            offset: 0,
+            length: 12,
+            target: Some("rust".into()),
+        }];
+        assert_eq!(to_markup("fn main() {}", &pre), "```rust\nfn main() {}```");
     }
 }

@@ -170,6 +170,8 @@ pub fn markdown_for_message(
     let link_spans = spans(text, entities);
     let mut style_spans: Vec<(usize, usize, u8)> = Vec::new();
     let mut collapsed_cuts: Vec<(usize, usize, usize)> = Vec::new();
+    // (start_byte, end_byte, offset, length) for click-to-copy inline `code` spans.
+    let mut code_copy_spans: Vec<(usize, usize, i32, i32)> = Vec::new();
     let mut has_toggle = false;
     for entity in entities {
         let flag = match entity.kind.as_str() {
@@ -182,6 +184,9 @@ pub fn markdown_for_message(
             _ => continue,
         };
         if let Some((start, end)) = byte_range(text, entity.offset, entity.length) {
+            if entity.kind == "code" && msg_id.is_some() {
+                code_copy_spans.push((start, end, entity.offset, entity.length));
+            }
             if flag == F_QUOTE && msg_id.is_some() && is_collapsible_quote(&text[start..end], &entity.kind) {
                 has_toggle = true;
                 if !expanded {
@@ -274,6 +279,12 @@ pub fn markdown_for_message(
                     out.push_str("](<");
                     out.push_str(&escape_target(tgt));
                     out.push_str(">)");
+                } else if let Some(id) = msg_id
+                    && let Some(&(_, _, offset, length)) = code_copy_spans.iter().find(|&&(cs, ce, _, _)| cs <= a && b <= ce)
+                {
+                    out.push('[');
+                    push_code(&mut out, clean);
+                    out.push_str(&format!("](<oxi-copy:{id}:{offset}:{length}>)"));
                 } else {
                     push_code(&mut out, clean);
                 }
@@ -325,6 +336,93 @@ pub fn markdown_for_message(
         out.push_str(&format!("\n[▴ {}](<oxi-quote:{id}>)", tr!("Show less")));
     }
     Some(out)
+}
+
+/// Splits a message that contains `pre` code blocks into alternating text
+/// chunks and Telegram Desktop–style code block cards. Returns an empty Vec
+/// when there are no `pre` entities (so plain messages pay zero overhead).
+pub fn split_blocks(
+    text: &str,
+    entities: &[Entity],
+    msg_id: i32,
+    expanded: bool,
+) -> slint::ModelRc<crate::MsgBlock> {
+    let mut pres: Vec<(usize, usize, &Entity)> = entities
+        .iter()
+        .filter(|e| e.kind == "pre")
+        .filter_map(|e| byte_range(text, e.offset, e.length).map(|(s, end)| (s, end, e)))
+        .collect();
+    if pres.is_empty() {
+        return slint::ModelRc::default();
+    }
+    pres.sort_by_key(|(s, _, _)| *s);
+
+    let push_text = |out: &mut Vec<crate::MsgBlock>, byte_start: usize, byte_end: usize| {
+        let slice = text[byte_start..byte_end].trim_matches('\n');
+        if slice.is_empty() {
+            return;
+        }
+        let trim_lead = text[byte_start..byte_end]
+            .find(slice)
+            .unwrap_or(0);
+        let chunk_start = byte_start + trim_lead;
+        let chunk_u16 = text[..chunk_start].encode_utf16().count() as i32;
+        let slice_u16 = slice.encode_utf16().count() as i32;
+        let sub_entities: Vec<Entity> = entities
+            .iter()
+            .filter(|e| e.kind != "pre")
+            .filter_map(|e| {
+                let s = e.offset - chunk_u16;
+                let end = s + e.length;
+                if end <= 0 || s >= slice_u16 {
+                    return None;
+                }
+                let cs = s.max(0);
+                let ce = end.min(slice_u16);
+                (cs < ce).then(|| Entity {
+                    kind: e.kind.clone(),
+                    offset: cs,
+                    length: ce - cs,
+                    target: e.target.clone(),
+                })
+            })
+            .collect();
+        let rich = markdown_for_message(slice, &sub_entities, Some(msg_id), expanded)
+            .and_then(|md| slint::StyledText::from_markdown(&md).ok());
+        out.push(crate::MsgBlock {
+            is_code: false,
+            plain: slice.into(),
+            linked: rich.is_some(),
+            rich: rich.unwrap_or_default(),
+            ..Default::default()
+        });
+    };
+
+    let mut out = Vec::new();
+    let mut cursor = 0usize;
+    for (s, end, entity) in pres {
+        if s < cursor {
+            continue;
+        }
+        if s > cursor {
+            push_text(&mut out, cursor, s);
+        }
+        let lang = entity.target.as_deref().map(str::trim).unwrap_or("");
+        let code = text[s..end].trim_end_matches('\n');
+        out.push(crate::MsgBlock {
+            is_code: true,
+            lang: lang.into(),
+            code: code.into(),
+            offset: entity.offset,
+            length: entity.length,
+            ..Default::default()
+        });
+        cursor = end;
+    }
+    if cursor < text.len() {
+        push_text(&mut out, cursor, text.len());
+    }
+    slint::ModelRc::new(slint::VecModel::from(out))
 }
 
 /// Byte offset inside `slice` after at most 3 lines or 180 chars (on a char boundary).
@@ -444,6 +542,21 @@ fn open(target: &str) {
                     app.refresh_row(index);
                 }
             });
+        }
+    } else if let Some(rest) = target.strip_prefix("oxi-copy:") {
+        let mut parts = rest.split(':');
+        if let (Some(id), Some(offset), Some(length)) = (parts.next(), parts.next(), parts.next())
+            && let (Ok(id), Ok(offset), Ok(length)) = (id.parse::<i32>(), offset.parse::<i32>(), length.parse::<i32>())
+            && let Some(Some(code)) = with_app(|app| {
+                let row = app.messages.iter().find(|m| m.id == id)?;
+                let (s, e) = byte_range(&row.text, offset, length)?;
+                Some(row.text[s..e].to_owned())
+            })
+        {
+            if let Some(ui) = ui() {
+                ui.invoke_copy_text(code.into());
+            }
+            crate::menus::toast(tr!("Code copied"));
         }
     } else if let Some(rest) = target.strip_prefix("oxi-poll:") {
         if let Some((peer, msg_id)) = rest.split_once(':')

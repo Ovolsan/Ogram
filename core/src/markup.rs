@@ -119,6 +119,30 @@ fn parse_part(text: &str, quotes: bool) -> (String, Vec<tl::enums::MessageEntity
             continue;
         }
 
+        // `[text](url)` hidden link.
+        if rest.starts_with('[') && let Some((label, url, after)) = split_link(rest) {
+            let (plain_label, inner) = parse_part(label, false);
+            let length = utf16_len(&plain_label);
+            if length > 0 {
+                entities.push(
+                    tl::types::MessageEntityTextUrl {
+                        offset: units,
+                        length,
+                        url: url.to_owned(),
+                    }
+                    .into(),
+                );
+                entities.extend(inner.into_iter().map(|mut e| {
+                    shift_after(&mut e, 0, units);
+                    e
+                }));
+                out.push_str(&plain_label);
+                units += length;
+                rest = after;
+                continue;
+            }
+        }
+
         // `<u>...</u>` underline tag.
         if rest.starts_with("<u>") {
             open.push((Kind::Underline, units, "<u>"));
@@ -184,6 +208,31 @@ fn parse_part(text: &str, quotes: bool) -> (String, Vec<tl::enums::MessageEntity
     (out, entities)
 }
 
+fn split_link(text: &str) -> Option<(&str, &str, &str)> {
+    let rest = text.strip_prefix('[')?;
+    let close = rest.find(']')?;
+    let label = &rest[..close];
+    if label.is_empty() || label.contains('\n') {
+        return None;
+    }
+    let after_bracket = rest.get(close + 1..)?.strip_prefix('(')?;
+    let paren = after_bracket.find(')')?;
+    let url = after_bracket[..paren].trim();
+    if url.is_empty() || url.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("tg://")
+        || lower.starts_with("mailto:")
+        || lower.starts_with("www."))
+    {
+        return None;
+    }
+    Some((label, url, after_bracket.get(paren + 1..).unwrap_or_default()))
+}
+
 fn split_language(body: &str) -> (String, &str) {
     match body.split_once('\n') {
         Some((first, rest)) if !first.is_empty() && !first.contains(' ') => {
@@ -237,6 +286,7 @@ fn offset_of(entity: &tl::enums::MessageEntity) -> i32 {
         E::Code(e) => e.offset,
         E::Pre(e) => e.offset,
         E::Blockquote(e) => e.offset,
+        E::TextUrl(e) => e.offset,
         _ => 0,
     }
 }
@@ -252,6 +302,7 @@ fn shift_after(entity: &mut tl::enums::MessageEntity, at: i32, by: i32) {
         E::Code(e) => &mut e.offset,
         E::Pre(e) => &mut e.offset,
         E::Blockquote(e) => &mut e.offset,
+        E::TextUrl(e) => &mut e.offset,
         _ => return,
     };
     if *offset >= at {
@@ -355,5 +406,21 @@ mod tests {
             spans("**жирный __и курсив__**"),
             ("жирный и курсив".into(), vec![("bold", 0, 15), ("italic", 7, 8)])
         );
+    }
+
+    #[test]
+    fn hidden_links_parse() {
+        let (plain, entities) = parse("see [Oxigram](https://github.com/Timon2306/oxigram) now");
+        assert_eq!(plain, "see Oxigram now");
+        match &entities[0] {
+            tl::enums::MessageEntity::TextUrl(e) => {
+                assert_eq!(
+                    (e.offset, e.length, e.url.as_str()),
+                    (4, 7, "https://github.com/Timon2306/oxigram")
+                );
+            }
+            other => panic!("expected TextUrl, got {other:?}"),
+        }
+        assert_eq!(spans("[not a link](foo bar)"), ("[not a link](foo bar)".into(), vec![]));
     }
 }
