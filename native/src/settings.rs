@@ -84,6 +84,9 @@ pub struct Settings {
     /// Single-column compact layout for small screens and handhelds.
     #[serde(rename = "compactMode")]
     pub compact_mode: bool,
+    /// User-dragged chat sidebar width in logical pixels (76..=480).
+    #[serde(rename = "sidebarWidth")]
+    pub sidebar_width: Option<i32>,
 }
 
 impl Default for Settings {
@@ -109,6 +112,7 @@ impl Default for Settings {
             player_repeat: "off".to_owned(),
             ui_scale: None,
             compact_mode: false,
+            sidebar_width: None,
         }
     }
 }
@@ -228,6 +232,13 @@ fn cycle_language() {
 pub fn wire(window: &AppWindow) {
     window.on_cycle_text_size(cycle_text_size);
     window.on_zoom_ui(zoom_ui);
+    window.on_save_sidebar_width(|width| {
+        let clamped = (width.round() as i32).clamp(76, 480);
+        with_app(|app| {
+            app.settings.sidebar_width = Some(clamped);
+            app.settings.save();
+        });
+    });
     window.on_cycle_language(cycle_language);
     window.set_language_label(language_label(&Settings::load().language).into());
     apply_look(window);
@@ -306,9 +317,16 @@ fn size_label(size: &str) -> String {
 /// Puts the theme and the text size from the settings on screen.
 pub fn apply_look(ui: &AppWindow) {
     use slint::ComponentHandle;
-    let Some((light, webk, size, ui_scale, compact)) =
-        with_app(|app| (app.settings.light_theme, app.settings.webk_theme, app.settings.text_size.clone(), app.settings.ui_scale, app.settings.compact_mode))
-    else {
+    let Some((light, webk, size, ui_scale, compact, sidebar_width)) = with_app(|app| {
+        (
+            app.settings.light_theme,
+            app.settings.webk_theme,
+            app.settings.text_size.clone(),
+            app.settings.ui_scale,
+            app.settings.compact_mode,
+            app.settings.sidebar_width,
+        )
+    }) else {
         return;
     };
     let theme = ui.global::<crate::Theme>();
@@ -317,6 +335,8 @@ pub fn apply_look(ui: &AppWindow) {
     theme.set_scale(ui_scale.unwrap_or_else(|| scale(&size)));
     ui.set_text_size_label(size_label(&size).into());
     ui.set_compact_mode(compact);
+    let default_sidebar = if webk { 310 } else { 340 };
+    ui.set_sidebar_width(sidebar_width.unwrap_or(default_sidebar).clamp(76, 480) as f32);
 }
 
 /// Adjusts the interface scale with Ctrl+wheel over the chat or chat list.

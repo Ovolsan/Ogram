@@ -109,6 +109,7 @@ export struct ContactItem {
 
 // One line of the profile column. `value` may wrap; the label is one line.
 export struct ProfileLine {
+    kind: string,
     value: string,
     label: string,
 }
@@ -340,7 +341,7 @@ export global Theme {
     out property <color> chat-bottom: root.light ? #d7ead9 : root.webk ? #0d0a14 : #0b121a;
     // The pattern is drawn in white; light tints it dark blue, webk tints it subtle purple.
     out property <color> pattern-tint: root.light ? #305070 : root.webk ? #d0aaff : transparent;
-    out property <length> column: 820px;
+    out property <length> column: 820px * root.scale;
 }
 
 // SVG-like icons: a path in a 24×24 box.
@@ -366,20 +367,21 @@ component StrokeIcon inherits Path {
     fill: transparent;
 }
 
-// One or two check marks (viewBox 18×12, as in the WebView build).
+// One or two check marks (viewBox 20×13, scaled nicely for readability).
 component Ticks inherits Rectangle {
     in property <int> count;
     in property <color> tint: Theme.accent;
-    width: 16px;
-    height: 11px;
+    property <float> k: max(0.95, Theme.scale);
+    width: (root.count > 1 ? 20px : 16px) * self.k;
+    height: 13px * self.k;
     Path {
-        width: 16px;
-        height: 11px;
-        viewbox-width: 18;
-        viewbox-height: 12;
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.count > 1 ? 20 : 16;
+        viewbox-height: 13;
         stroke: root.tint;
-        stroke-width: 1.6px;
-        commands: root.count > 1 ? "M1.5 6.5 5 10l6.5-8M8 10l6.5-8" : "M1.5 6.5 5 10l6.5-8";
+        stroke-width: 1.85px * root.k;
+        commands: root.count > 1 ? "M1.5 7 5.5 11 13 2.5 M8.5 11 16 2.5" : "M2 7 6 11 13.5 2.5";
     }
 }
 
@@ -517,10 +519,11 @@ component Badge inherits Rectangle {
 
 component DialogRow inherits Rectangle {
     in property <DialogItem> item;
+    in property <bool> mini: false;
     callback clicked();
     callback context(length, length);
     callback zoom(length);
-    height: max(66px, 66px * Theme.scale);
+    height: 64px;
     Rectangle {
         x: Theme.webk ? 8px : 6px;
         y: 1px;
@@ -551,9 +554,10 @@ component DialogRow inherits Rectangle {
     property <color> soft: root.item.active ? #ffffffbf : Theme.dim;
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        spacing: 12px;
+        alignment: root.mini ? center : stretch;
+        padding-left: root.mini ? 0px : 14px;
+        padding-right: root.mini ? 0px : 14px;
+        spacing: root.mini ? 0px : 12px;
         VerticalLayout {
             alignment: center;
             Rectangle {
@@ -577,10 +581,29 @@ component DialogRow inherits Rectangle {
                     border-color: root.item.active ? Theme.active : touch.has-hover ? Theme.hover : Theme.raised;
                     background: #4fce5d;
                 }
+                if root.mini && root.item.unread > 0: Rectangle {
+                    x: parent.width - 14px;
+                    y: -3px;
+                    width: max(20px, mini-badge-txt.preferred-width + 10px);
+                    height: 18px;
+                    border-radius: 9px;
+                    border-width: 1.5px;
+                    border-color: root.item.active ? Theme.active : Theme.raised;
+                    background: root.item.muted ? Theme.dim : Theme.accent;
+                    mini-badge-txt := Text {
+                        text: root.item.unread > 99 ? "99+" : root.item.unread;
+                        color: Theme.accent-text;
+                        font-size: 10px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
             }
         }
 
-        VerticalLayout {
+        if !root.mini: VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
             spacing: 3px;
             HorizontalLayout {
@@ -589,7 +612,7 @@ component DialogRow inherits Rectangle {
                     text: root.item.title;
                     color: root.item.active ? Theme.active-text : Theme.text;
                     font-weight: 600;
-                    font-size: 15px * Theme.scale;
+                    font-size: 13.5px;
                     overflow: elide;
                     horizontal-stretch: 1;
                 }
@@ -613,7 +636,7 @@ component DialogRow inherits Rectangle {
                 Text {
                     text: root.item.time;
                     color: root.soft;
-                    font-size: 12px * Theme.scale;
+                    font-size: 11px;
                     vertical-alignment: center;
                 }
             }
@@ -626,12 +649,12 @@ component DialogRow inherits Rectangle {
                     if root.item.draft: Text {
                         text: @tr("Draft: ");
                         color: root.item.active ? white : Theme.danger;
-                        font-size: 15px * Theme.scale;
+                        font-size: 13.5px;
                     }
                     Text {
                         text: (root.item.you ? @tr("You: ") : "") + root.item.preview;
                         color: root.item.typing && !root.item.active ? Theme.accent : root.soft;
-                        font-size: 15px * Theme.scale;
+                        font-size: 13.5px;
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
@@ -657,8 +680,9 @@ component DialogRow inherits Rectangle {
 
 component ArchiveRow inherits Rectangle {
     in property <string> label;
+    in property <bool> mini: false;
     callback clicked();
-    height: max(66px, 66px * Theme.scale);
+    height: 64px;
     background: touch.has-hover ? Theme.hover : transparent;
     touch := TouchArea {
         clicked => {
@@ -667,9 +691,10 @@ component ArchiveRow inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 12px;
+        alignment: root.mini ? center : stretch;
+        padding-left: root.mini ? 0px : 14px;
+        padding-right: root.mini ? 0px : 14px;
+        spacing: root.mini ? 0px : 12px;
         VerticalLayout {
             alignment: center;
             Rectangle {
@@ -684,20 +709,21 @@ component ArchiveRow inherits Rectangle {
             }
         }
 
-        VerticalLayout {
+        if !root.mini: VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
             spacing: 3px;
             Text {
                 text: @tr("Archive");
                 color: Theme.text;
                 font-weight: 600;
-                font-size: 15px * Theme.scale;
+                font-size: 13.5px;
             }
 
             Text {
                 text: root.label;
                 color: Theme.dim;
-                font-size: 15px * Theme.scale;
+                font-size: 13.5px;
             }
         }
     }
@@ -708,7 +734,7 @@ component FolderTabs inherits Rectangle {
     in property <[FolderTab]> tabs;
     callback pick(int);
     callback context(int, length, length);
-    height: max(40px, 40px * Theme.scale);
+    height: 40px;
     clip: true;
     function scroll(dy: length) {
         flick.content-x = max(min(0px, flick.width - flick.content-width), min(0px, flick.content-x + dy));
@@ -753,7 +779,7 @@ component FolderTabs inherits Rectangle {
                     Text {
                         text: tab.title;
                         color: tab.on ? Theme.accent : tab-touch.has-hover ? Theme.text : Theme.dim;
-                        font-size: 14px * Theme.scale;
+                        font-size: 12.6px;
                         font-weight: 600;
                         vertical-alignment: center;
                     }
@@ -771,7 +797,7 @@ component FolderTabs inherits Rectangle {
                                 Text {
                                     text: tab.unread > 999 ? "999+" : tab.unread;
                                     color: Theme.accent-text;
-                                    font-size: 11px * Theme.scale;
+                                    font-size: 10px;
                                     font-weight: 600;
                                     vertical-alignment: center;
                                     horizontal-alignment: center;
@@ -853,24 +879,61 @@ component ContactRow inherits Rectangle {
 // set by hand (not by a layout), and the row takes its height from the text.
 component ProfileRow inherits Rectangle {
     in property <ProfileLine> line;
-    height: 14px + value.preferred-height + 3px + 16px + 12px;
+    property <length> text-x: Theme.webk ? 60px : 20px;
+    property <length> text-w: root.width - (Theme.webk ? 76px : 40px);
+    height: max(Theme.webk ? 56px : 0px, 12px + value.preferred-height + 2px + 16px + 12px);
+    background: Theme.webk && row-touch.has-hover ? #ffffff0a : transparent;
+    row-touch := TouchArea { }
+    if Theme.webk: Rectangle {
+        x: 14px;
+        y: (parent.height - 34px) / 2;
+        width: 34px;
+        height: 34px;
+        border-radius: 17px;
+        background: root.line.kind == "phone" ? #4fae4e
+            : root.line.kind == "username" ? #3e88f7
+            : root.line.kind == "birthday" ? #8774e1
+            : root.line.kind == "groups" ? #5e6ad2
+            : root.line.kind == "invite" ? #2ea6ff
+            : root.line.kind == "members" ? #3fa9a9
+            : #708499;
+        if root.line.kind == "username" || root.line.kind == "bio": Text {
+            text: root.line.kind == "username" ? "@" : "i";
+            color: white;
+            font-size: root.line.kind == "username" ? 18px : 19px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if root.line.kind != "username" && root.line.kind != "bio": StrokeIcon {
+            size: 18px;
+            x: 8px;
+            y: 8px;
+            stroke-width: 2px;
+            tint: white;
+            commands: root.line.kind == "phone" ? "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2.1z"
+                : root.line.kind == "birthday" ? "M4 20h16M5 20v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 15h14M12 11V7M12 4.5V4"
+                : root.line.kind == "invite" ? "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+                : "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75";
+        }
+    }
     value := Text {
-        x: 20px;
-        y: 14px;
-        width: parent.width - 40px;
+        x: root.text-x;
+        y: 12px;
+        width: root.text-w;
         text: root.line.value;
         color: Theme.text;
-        font-size: 15px;
+        font-size: Theme.webk ? 14.5px : 15px;
         wrap: word-wrap;
     }
 
     Text {
-        x: 20px;
-        y: 14px + value.preferred-height + 3px;
-        width: parent.width - 40px;
+        x: root.text-x;
+        y: 12px + value.preferred-height + 2px;
+        width: root.text-w;
         text: root.line.label;
         color: Theme.dim;
-        font-size: 13px;
+        font-size: Theme.webk ? 12.5px : 13px;
         overflow: elide;
     }
 }
@@ -1035,12 +1098,12 @@ component Meta inherits HorizontalLayout {
     // Drawn over a picture, on a dark pill.
     in property <bool> on-media;
     alignment: end;
-    spacing: 3px;
+    spacing: 4px;
     property <color> tint: root.on-media ? white : root.m.outgoing ? #ffffff99 : Theme.dim;
     Text {
         text: (root.m.edited ? @tr("edited ") : "") + root.m.time;
         color: root.tint;
-        font-size: 11px;
+        font-size: 11px * max(0.95, Theme.scale);
         vertical-alignment: bottom;
     }
 
@@ -1585,17 +1648,17 @@ component MessageView inherits VerticalLayout {
             // pictures; a narrow window scales them down.
             property <length> mw: self.wide ? root.max-bubble - 2 * self.mpad : min(root.m.media-w, root.max-bubble - 2 * self.mpad);
             property <float> k: self.has-media ? self.mw / root.m.media-w : 1;
-            property <length> pad-x: self.has-media ? self.mpad + 7px : 11px;
+            property <length> pad-x: self.has-media ? self.mpad + 7px * Theme.scale : 11px * Theme.scale;
             property <length> mh: root.m.media-h * self.k;
             // The pictures are placed by hand above the text: a wrapped text
             // inside a nested layout got a wrong height and spilled out.
             property <length> media-top: root.m.sender != "" ? 6px + sender.preferred-height + 4px : self.mpad;
             // Room for text inside the widest bubble.
             property <length> max-text: (self.has-media ? self.mw + 2 * self.mpad : root.max-bubble) - 2 * self.pad-x;
-            property <length> meta-w: meta-probe.preferred-width + 10px;
+            property <length> meta-w: meta-probe.preferred-width + 10px * Theme.scale;
             // A short single line keeps the time on the same line, as Telegram does.
             property <bool> inline: !root.m.multiline && root.m.text != "" && measure.preferred-width + self.meta-w <= self.max-text;
-            property <length> content: max(self.inline ? measure.preferred-width + self.meta-w : min(measure.preferred-width, self.max-text), meta-probe.preferred-width, sender.preferred-width, kind.preferred-width, react-probe.preferred-width, root.m.track > 0 ? 230px : 0px, root.m.files.length > 0 ? 260px : 0px, root.m.buttons.length > 0 ? 240px : 0px, root.m.reply ? min(260px, max(reply-who-probe.preferred-width, reply-text-probe.preferred-width) + 14px) : 0px);
+            property <length> content: max(self.inline ? measure.preferred-width + self.meta-w : min(measure.preferred-width, self.max-text), meta-probe.preferred-width, sender.preferred-width, kind.preferred-width, react-probe.preferred-width, root.m.track > 0 ? 230px * Theme.scale : 0px, root.m.files.length > 0 ? 260px * Theme.scale : 0px, root.m.buttons.length > 0 ? 240px * Theme.scale : 0px, root.m.reply ? min(260px * Theme.scale, max(reply-who-probe.preferred-width, reply-text-probe.preferred-width) + 14px * Theme.scale) : 0px);
             width: self.has-media ? self.mw + 2 * self.mpad : self.wide ? root.max-bubble : min(root.max-bubble, self.content + 2 * self.pad-x + 1px);
             background: self.bare ? transparent : root.m.outgoing ? Theme.bubble-out : Theme.bubble-in;
             border-top-left-radius: 18px;
@@ -3687,10 +3750,23 @@ export component AppWindow inherits Window {
     property <length> info-width: min(340px, root.width);
     // (docked only while the chat beside it keeps 480 px: list 341 + chat + 340)
     property <bool> info-docked: root.width >= 1161px;
+    property <float> info-anim: root.info-open && root.chat-open ? 1.0 : 0.0;
+    animate info-anim {
+        duration: 200ms;
+        easing: ease-out;
+    }
+
+    // Resizable left chat sidebar (down to avatar-only mode at 76px)
+    in-out property <length> sidebar-width: Theme.webk ? 310px : 340px;
+    in-out property <string> dialog-query;
+    callback save-sidebar-width(length);
+    property <length> left-w: max(76px, min(480px, root.sidebar-width));
+    property <bool> sidebar-mini: !root.compact-mode && root.left-w < 140px;
 
     // Context menus
     callback dialog-menu(int, length, length);
     callback message-menu(int, length, length);
+    callback chat-header-menu(length, length);
     callback send-menu(length, length);
     // Schedule message modal (right-click Send -> Schedule message)
     in-out property <bool> schedule-open;
@@ -4276,8 +4352,8 @@ export component AppWindow inherits Window {
         Rectangle {
             visible: !root.compact-mode || !root.chat-open;
             horizontal-stretch: root.compact-mode ? 1 : 0;
-            min-width: root.compact-mode ? 0px : (Theme.webk ? 310px : 340px);
-            max-width: root.compact-mode ? 100000px : (Theme.webk ? 310px : 340px);
+            min-width: root.compact-mode ? 0px : root.left-w;
+            max-width: root.compact-mode ? 100000px : root.left-w;
             background: Theme.raised;
             border-radius: Theme.webk && !root.compact-mode ? 20px : 0px;
             border-width: Theme.webk && !root.compact-mode ? 1px : 0px;
@@ -4286,10 +4362,10 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 HorizontalLayout {
                     height: 52px;
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 8px;
-                    alignment: stretch;
+                    alignment: root.sidebar-mini ? center : stretch;
+                    padding-left: root.sidebar-mini ? 0px : 10px;
+                    padding-right: root.sidebar-mini ? 0px : 10px;
+                    spacing: root.sidebar-mini ? 0px : 8px;
                     if !root.show-archive: VerticalLayout {
                         alignment: center;
                         Rectangle {
@@ -4313,12 +4389,12 @@ export component AppWindow inherits Window {
                                 width: 7px;
                                 height: 7px;
                                 border-radius: 3.5px;
-                                background: Theme.accent;
+                                background: root.update-level == "critical" ? #e5534b : root.update-level == "major" ? #3fb950 : Theme.accent;
                             }
                         }
                     }
                     // "↑ 0.3.1": opens "О программе" with the update.
-                    if !root.show-archive && root.update-version != "": VerticalLayout {
+                    if !root.sidebar-mini && !root.show-archive && root.update-version != "": VerticalLayout {
                         alignment: center;
                         Rectangle {
                             width: update-label.preferred-width + 16px;
@@ -4365,8 +4441,9 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    VerticalLayout {
+                    if !root.sidebar-mini: VerticalLayout {
                         alignment: center;
+                        horizontal-stretch: 1;
                         Rectangle {
                             height: 34px;
                             border-radius: 17px;
@@ -4388,7 +4465,11 @@ export component AppWindow inherits Window {
                                 single-line: true;
                                 color: Theme.text;
                                 selection-background-color: #4a7bb7;
+                                init => {
+                                    self.text = root.dialog-query;
+                                }
                                 edited => {
+                                    root.dialog-query = self.text;
                                     root.filter-dialogs(self.text);
                                     root.global-search(self.text);
                                 }
@@ -4397,7 +4478,7 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                if !root.online: Rectangle {
+                if !root.online && !root.sidebar-mini: Rectangle {
                     background: #4a3a17;
                     height: 26px;
                     Text {
@@ -4406,7 +4487,7 @@ export component AppWindow inherits Window {
                         font-size: 12px;
                     }
                 }
-                if root.folder-tabs.length > 1 && !root.show-archive && search.text == "": FolderTabs {
+                if !root.sidebar-mini && root.folder-tabs.length > 1 && !root.show-archive && root.dialog-query == "": FolderTabs {
                     tabs: root.folder-tabs;
                     pick(index) => {
                         root.pick-folder(index);
@@ -4415,7 +4496,8 @@ export component AppWindow inherits Window {
                         root.folder-menu(index, x, y);
                     }
                 }
-                if root.archived-count > 0 && !root.show-archive && root.folder-all && search.text == "": ArchiveRow {
+                if root.archived-count > 0 && !root.show-archive && root.folder-all && root.dialog-query == "": ArchiveRow {
+                    mini: root.sidebar-mini;
                     label: root.archived-label;
                     clicked => {
                         root.toggle-archive();
@@ -4424,11 +4506,12 @@ export component AppWindow inherits Window {
                 Rectangle {
                     vertical-stretch: 1;
                 dialog-list := ListView {
-                    visible: search.text == "";
+                    visible: root.sidebar-mini || root.dialog-query == "";
                     width: parent.width;
                     height: parent.height;
                     for item[index] in root.dialogs: DialogRow {
                         item: item;
+                        mini: root.sidebar-mini;
                         init => {
                             if (!item.has-photo) {
                                 root.want-avatar(index);
@@ -4451,7 +4534,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 // While searching: chats by name, then by @username, then messages.
-                if search.text != "": Flickable {
+                if !root.sidebar-mini && root.dialog-query != "": Flickable {
                     width: parent.width;
                     height: parent.height;
                     content-height: results.preferred-height;
@@ -4459,7 +4542,7 @@ export component AppWindow inherits Window {
                         y: 0;
                         width: parent.width;
                         alignment: start;
-                    if search.text != "" && (root.dialogs.length > 0 || root.found-chats.length > 0): Rectangle {
+                    if root.dialog-query != "" && (root.dialogs.length > 0 || root.found-chats.length > 0): Rectangle {
                         height: 28px;
                         Text {
                             x: 14px;
@@ -4487,7 +4570,7 @@ export component AppWindow inherits Window {
                             root.zoom-ui(dy);
                         }
                     }
-                    if search.text != "" && root.found-chats.length > 0: Rectangle {
+                    if root.dialog-query != "" && root.found-chats.length > 0: Rectangle {
                         height: 28px;
                         Text {
                             x: 14px;
@@ -4509,7 +4592,7 @@ export component AppWindow inherits Window {
                             root.open-found-chat(index);
                         }
                     }
-                    if search.text != "" && root.found-messages.length > 0: Rectangle {
+                    if root.dialog-query != "" && root.found-messages.length > 0: Rectangle {
                         height: 28px;
                         Text {
                             x: 14px;
@@ -4531,7 +4614,7 @@ export component AppWindow inherits Window {
                             root.open-found-message(index);
                         }
                     }
-                    if search.text != "" && root.found-note != "": Rectangle {
+                    if root.dialog-query != "" && root.found-note != "": Rectangle {
                         height: 44px;
                         Text {
                             text: root.found-note;
@@ -4586,24 +4669,46 @@ export component AppWindow inherits Window {
                 // Pinned to the left edge: with a width of its own and no x,
                 // Slint would centre it in the pane.
                 x: 0;
-                width: parent.width - (root.info-open && root.info-docked ? root.info-width + (Theme.webk ? 14px : 0px) : 0px);
+                width: parent.width - (root.info-docked ? (root.info-width + (Theme.webk ? 14px : 0px)) * root.info-anim : 0px);
                 Rectangle {
                     height: Theme.webk ? 60px : 52px;
                     background: Theme.webk ? transparent : Theme.raised;
+                    property <length> hdr-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        x: 0px;
+                        x: parent.hdr-x;
                         y: 0px;
-                        width: parent.width;
+                        width: parent.width - 2 * parent.hdr-x;
                         height: 52px;
                         border-radius: Theme.webk ? 20px : 0px;
                         border-width: Theme.webk ? 1px : 0px;
-                        border-color: #ffffff14;
+                        border-color: #ffffff18;
                         background: Theme.raised;
-                        drop-shadow-blur: Theme.webk ? 10px : 0px;
-                        drop-shadow-color: #00000033;
-                    // The magnifier at the right edge searches the chat.
+                    // Three-dots menu button at the right edge of the header.
                     Rectangle {
-                        x: parent.width - 48px;
+                        x: parent.width - 46px;
+                        y: 8px;
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        z: 5;
+                        background: more-hdr-touch.has-hover ? Theme.hover : transparent;
+                        more-hdr-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.chat-header-menu(self.absolute-position.x + self.width, self.absolute-position.y + self.height + 4px);
+                            }
+                        }
+                        Icon {
+                            x: 8px;
+                            y: 8px;
+                            size: 20px;
+                            tint: Theme.dim;
+                            commands: "M12 5a1.8 1.8 0 1 0 0 3.6A1.8 1.8 0 0 0 12 5zM12 10.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM12 15.4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z";
+                        }
+                    }
+                    // The magnifier next to the menu searches the chat.
+                    Rectangle {
+                        x: parent.width - 86px;
                         y: 8px;
                         width: 36px;
                         height: 36px;
@@ -4630,7 +4735,7 @@ export component AppWindow inherits Window {
                     }
                     HorizontalLayout {
                         padding-left: root.compact-mode ? 6px : 14px;
-                        padding-right: 14px;
+                        padding-right: 92px;
                         spacing: 10px;
                         if root.compact-mode: VerticalLayout {
                             alignment: center;
@@ -4942,59 +5047,68 @@ export component AppWindow inherits Window {
 
                 // Pinned message bar: jumps and cycles through pinned messages on click.
                 if root.pinned-text != "": Rectangle {
-                    height: 46px;
-                    background: pinned-touch.has-hover ? Theme.hover : Theme.raised;
-                    border-radius: Theme.webk ? 16px : 0px;
-                    border-width: Theme.webk ? 1px : 0px;
-                    border-color: #ffffff12;
-                    clip: Theme.webk;
-                    pinned-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.open-pinned();
+                    height: Theme.webk ? 52px : 46px;
+                    background: transparent;
+                    property <length> pin-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
+                    Rectangle {
+                        x: parent.pin-x;
+                        y: 0px;
+                        width: parent.width - 2 * parent.pin-x;
+                        height: 46px;
+                        background: pinned-touch.has-hover ? Theme.hover : Theme.raised;
+                        border-radius: Theme.webk ? 16px : 0px;
+                        border-width: Theme.webk ? 1px : 0px;
+                        border-color: #ffffff12;
+                        clip: Theme.webk;
+                        pinned-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.open-pinned();
+                            }
                         }
-                    }
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 10px;
-                        VerticalLayout {
-                            alignment: center;
-                            StrokeIcon {
-                                size: 18px;
-                                tint: Theme.accent;
-                                commands: "M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 15v5";
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                StrokeIcon {
+                                    size: 18px;
+                                    tint: Theme.accent;
+                                    commands: "M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 15v5";
+                                }
+                            }
+                            Rectangle {
+                                width: 2px;
+                                y: 8px;
+                                height: parent.height - 16px;
+                                background: Theme.accent;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                spacing: 1px;
+                                Text {
+                                    text: root.pinned-title;
+                                    color: Theme.accent;
+                                    font-size: 12.5px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.pinned-text;
+                                    color: Theme.text;
+                                    font-size: 13px;
+                                    overflow: elide;
+                                }
                             }
                         }
                         Rectangle {
-                            width: 2px;
-                            y: 8px;
-                            height: parent.height - 16px;
-                            background: Theme.accent;
+                            visible: !Theme.webk;
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.border;
                         }
-                        VerticalLayout {
-                            alignment: center;
-                            horizontal-stretch: 1;
-                            spacing: 1px;
-                            Text {
-                                text: root.pinned-title;
-                                color: Theme.accent;
-                                font-size: 12.5px;
-                                font-weight: 600;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: root.pinned-text;
-                                color: Theme.text;
-                                font-size: 13px;
-                                overflow: elide;
-                            }
-                        }
-                    }
-                    Rectangle {
-                        y: parent.height - 1px;
-                        height: 1px;
-                        background: Theme.border;
                     }
                 }
 
@@ -5190,17 +5304,17 @@ export component AppWindow inherits Window {
                             }
                         }
                         // On a wide window the conversation stays a readable
-                        // column in the middle, as in Telegram Desktop.
+                        // column in the middle, scaling proportionally with zoom.
                         property <length> column-width: min(Theme.column, self.visible-width);
                         // The widest bubble; Rust wraps reaction chips to it.
-                        property <length> bubble-max: min(520px, (self.column-width - 32px) * 0.74);
+                        property <length> bubble-max: min(520px * Theme.scale, (self.column-width - 32px * Theme.scale) * 0.74);
                         init => {
                             root.reaction-width(self.bubble-max);
                         }
                         changed bubble-max => {
                             root.reaction-width(self.bubble-max);
                         }
-                        property <length> side: (self.visible-width - self.column-width) / 2 + 16px;
+                        property <length> side: (self.visible-width - self.column-width) / 2 + 16px * Theme.scale;
                         for m[index] in root.messages: rowbox := Rectangle {
                             height: row.preferred-height;
                             // A picked row is tinted across the whole width, as in Telegram.
@@ -5248,7 +5362,7 @@ export component AppWindow inherits Window {
                                 padding-bottom: index == root.messages.length - 1 ? 12px : 0;
                                 MessageView {
                                     m: m;
-                                    max-bubble: min(520px, (history.column-width - 32px) * 0.74);
+                                    max-bubble: history.bubble-max;
                                     context(x, y) => {
                                         root.message-menu(m.id, x, y);
                                     }
@@ -5332,51 +5446,70 @@ export component AppWindow inherits Window {
                 // A found public channel or group the user is not in.
                 if root.chat-join != "": Rectangle {
                     height: 48px;
-                    background: join-touch.has-hover ? Theme.hover : Theme.raised;
-                    join-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.join-chat();
-                        }
-                    }
+                    background: transparent;
+                    property <length> bar-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        y: 0;
-                        height: 1px;
-                        background: Theme.border;
-                    }
+                        x: parent.bar-x;
+                        width: parent.width - 2 * parent.bar-x;
+                        height: parent.height;
+                        background: join-touch.has-hover ? Theme.hover : Theme.raised;
+                        border-radius: Theme.webk ? 24px : 0px;
+                        border-width: Theme.webk ? 1px : 0px;
+                        border-color: #ffffff14;
+                        clip: Theme.webk;
+                        join-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.join-chat();
+                            }
+                        }
+                        Rectangle {
+                            visible: !Theme.webk;
+                            y: 0;
+                            height: 1px;
+                            background: Theme.border;
+                        }
 
-                    Text {
-                        text: root.chat-join;
-                        color: Theme.accent;
-                        font-weight: 600;
+                        Text {
+                            text: root.chat-join;
+                            color: Theme.accent;
+                            font-weight: 600;
+                        }
                     }
                 }
 
                 // A channel the user cannot post in: a mute switch, as in Telegram.
                 if !root.chat-can-post && root.chat-join == "": Rectangle {
                     height: 48px;
-                    background: mute-touch.has-hover ? Theme.hover : Theme.raised;
-                    border-radius: Theme.webk ? 24px : 0px;
-                    border-width: Theme.webk ? 1px : 0px;
-                    border-color: #ffffff14;
-                    clip: Theme.webk;
-                    mute-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.toggle-mute();
-                        }
-                    }
+                    background: transparent;
+                    property <length> bar-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        visible: !Theme.webk;
-                        y: 0;
-                        height: 1px;
-                        background: Theme.border;
-                    }
+                        x: parent.bar-x;
+                        width: parent.width - 2 * parent.bar-x;
+                        height: parent.height;
+                        background: mute-touch.has-hover ? Theme.hover : Theme.raised;
+                        border-radius: Theme.webk ? 24px : 0px;
+                        border-width: Theme.webk ? 1px : 0px;
+                        border-color: #ffffff14;
+                        clip: Theme.webk;
+                        mute-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.toggle-mute();
+                            }
+                        }
+                        Rectangle {
+                            visible: !Theme.webk;
+                            y: 0;
+                            height: 1px;
+                            background: Theme.border;
+                        }
 
-                    Text {
-                        text: root.chat-muted ? @tr("Unmute") : @tr("Mute");
-                        color: Theme.accent;
-                        font-weight: 600;
+                        Text {
+                            text: root.chat-muted ? @tr("Unmute") : @tr("Mute");
+                            color: Theme.accent;
+                            font-weight: 600;
+                        }
                     }
                 }
 
@@ -5610,10 +5743,8 @@ export component AppWindow inherits Window {
                         height: parent.height;
                         border-radius: 28px;
                         border-width: 1px;
-                        border-color: #ffffff14;
+                        border-color: #ffffff18;
                         background: Theme.raised;
-                        drop-shadow-blur: 12px;
-                        drop-shadow-color: #00000044;
                     }
 
                     // Reply or edit in progress: a strip above the input.
@@ -5909,18 +6040,16 @@ export component AppWindow inherits Window {
                 }
             }
 
-            // ---- Profile column (like Telegram Web's chat info)
-            if root.info-open && root.chat-open: Rectangle {
-                x: parent.width - root.info-width;
+            // ---- Profile column (Telegram Web K style with smooth slide)
+            if root.info-anim > 0.001: Rectangle {
+                x: parent.width - root.info-width * root.info-anim;
                 y: 0px;
                 width: root.info-width;
                 height: parent.height;
-                background: Theme.raised;
+                background: Theme.webk ? #141414 : Theme.raised;
                 border-radius: Theme.webk ? 20px : 0px;
-                border-width: Theme.webk ? 1px : 0px;
-                border-color: #ffffff12;
-                drop-shadow-blur: root.info-docked ? 0px : 20px;
-                drop-shadow-color: #00000066;
+                border-width: Theme.webk ? 1px : (root.info-docked ? 0px : 1px);
+                border-color: #ffffff1c;
                 clip: true;
                 // Clicks and the wheel stop here; the chat below must not get them.
                 TouchArea {
@@ -5937,7 +6066,8 @@ export component AppWindow inherits Window {
                     background: Theme.border;
                 }
 
-                Rectangle {
+                // Classic header bar (Web K floats X + Info directly over the tinted hero).
+                if !Theme.webk: Rectangle {
                     x: 0;
                     y: 0;
                     width: parent.width;
@@ -5952,8 +6082,8 @@ export component AppWindow inherits Window {
                                 width: 36px;
                                 height: 36px;
                                 border-radius: 18px;
-                                background: info-close.has-hover ? Theme.hover : transparent;
-                                info-close := TouchArea {
+                                background: info-close-old.has-hover ? Theme.hover : transparent;
+                                info-close-old := TouchArea {
                                     mouse-cursor: pointer;
                                     clicked => {
                                         root.info-open = false;
@@ -5986,9 +6116,9 @@ export component AppWindow inherits Window {
                 }
 
                 info-flick := Flickable {
-                    y: 52px;
+                    y: Theme.webk ? 0px : 52px;
                     width: parent.width;
-                    height: parent.height - 52px;
+                    height: Theme.webk ? parent.height : parent.height - 52px;
                     content-height: info-body.preferred-height;
                     interactive: false;
                     // The wheel scrolls by hand: the touch area under the content
@@ -6009,12 +6139,211 @@ export component AppWindow inherits Window {
                     info-body := VerticalLayout {
                         width: parent.width;
                         alignment: start;
-                        Rectangle {
-                            height: Theme.webk ? 176px : 212px;
+                        spacing: Theme.webk ? 10px : 0px;
+
+                        // Web K hero banner tinted with peer color + floating X/Info + 3 action tiles.
+                        if Theme.webk: Rectangle {
+                            height: 280px;
+                            border-top-left-radius: 20px;
+                            border-top-right-radius: 20px;
+                            border-bottom-left-radius: 18px;
+                            border-bottom-right-radius: 18px;
+                            background: root.info-color;
+                            clip: true;
+                            // Flat dark scrim avoids RGB565 horizontal gradient banding in software renderer.
+                            Rectangle {
+                                width: parent.width;
+                                height: parent.height;
+                                border-top-left-radius: 20px;
+                                border-top-right-radius: 20px;
+                                border-bottom-left-radius: 18px;
+                                border-bottom-right-radius: 18px;
+                                background: #00000060;
+                            }
+                            // Floating close X and title
+                            HorizontalLayout {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: 52px;
+                                padding-left: 10px;
+                                padding-right: 14px;
+                                spacing: 8px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 36px;
+                                        height: 36px;
+                                        border-radius: 18px;
+                                        background: info-close-webk.has-hover ? #00000044 : transparent;
+                                        info-close-webk := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.info-open = false;
+                                            }
+                                        }
+                                        StrokeIcon {
+                                            size: 20px;
+                                            x: 8px;
+                                            y: 8px;
+                                            stroke-width: 2.1px;
+                                            tint: white;
+                                            commands: "M6 6l12 12M18 6L6 18";
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: @tr("Info");
+                                    color: white;
+                                    font-size: 17px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                            }
                             Avatar {
                                 x: (parent.width - self.width) / 2;
-                                y: Theme.webk ? 16px : 22px;
-                                size: Theme.webk ? 96px : 120px;
+                                y: 44px;
+                                size: 96px;
+                                initial: root.info-initial;
+                                tint: root.info-color;
+                                photo: root.info-photo;
+                                has-photo: root.info-has-photo;
+                                saved: root.info-saved;
+                            }
+                            Text {
+                                x: 20px;
+                                y: 148px;
+                                width: parent.width - 40px;
+                                height: 26px;
+                                text: root.info-title;
+                                color: white;
+                                font-size: 19px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text {
+                                x: 20px;
+                                y: 175px;
+                                width: parent.width - 40px;
+                                height: 20px;
+                                text: root.info-subtitle;
+                                color: #ffffffcc;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                x: 14px;
+                                y: 208px;
+                                width: parent.width - 28px;
+                                height: 56px;
+                                spacing: 8px;
+                                if root.info-can-mute: Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 56px;
+                                    border-radius: 14px;
+                                    background: webk-mute-touch.has-hover ? #00000066 : #00000042;
+                                    webk-mute-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.toggle-mute();
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 4px;
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            StrokeIcon {
+                                                size: 19px;
+                                                stroke-width: 1.9px;
+                                                tint: white;
+                                                commands: root.chat-muted ? "M18 8a6 6 0 0 0-9.3-5M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14M10.3 21a2 2 0 0 0 3.4 0M3 3l18 18" : "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0";
+                                            }
+                                        }
+                                        Text {
+                                            text: root.chat-muted ? @tr("Unmute") : @tr("Mute");
+                                            color: white;
+                                            font-size: 11.5px;
+                                            horizontal-alignment: center;
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 56px;
+                                    border-radius: 14px;
+                                    background: webk-search-touch.has-hover ? #00000066 : #00000042;
+                                    webk-search-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.info-open = false;
+                                            root.open-search();
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 4px;
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            StrokeIcon {
+                                                size: 19px;
+                                                stroke-width: 1.9px;
+                                                tint: white;
+                                                commands: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4";
+                                            }
+                                        }
+                                        Text {
+                                            text: @tr("Search");
+                                            color: white;
+                                            font-size: 11.5px;
+                                            horizontal-alignment: center;
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 56px;
+                                    border-radius: 14px;
+                                    background: webk-more-touch.has-hover ? #00000066 : #00000042;
+                                    webk-more-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.chat-header-menu(self.absolute-position.x + self.width, self.absolute-position.y + self.height + 4px);
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 4px;
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            Icon {
+                                                size: 19px;
+                                                tint: white;
+                                                commands: "M12 5a1.8 1.8 0 1 0 0 3.6A1.8 1.8 0 0 0 12 5zM12 10.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM12 15.4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z";
+                                            }
+                                        }
+                                        Text {
+                                            text: @tr("More");
+                                            color: white;
+                                            font-size: 11.5px;
+                                            horizontal-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Classic hero for Dark / Light themes
+                        if !Theme.webk: Rectangle {
+                            height: 212px;
+                            Avatar {
+                                x: (parent.width - self.width) / 2;
+                                y: 22px;
+                                size: 120px;
                                 initial: root.info-initial;
                                 tint: root.info-color;
                                 photo: root.info-photo;
@@ -6024,12 +6353,12 @@ export component AppWindow inherits Window {
 
                             Text {
                                 x: 20px;
-                                y: Theme.webk ? 122px : 154px;
+                                y: 154px;
                                 width: parent.width - 40px;
                                 height: 26px;
                                 text: root.info-title;
                                 color: Theme.text;
-                                font-size: Theme.webk ? 18px : 20px;
+                                font-size: 20px;
                                 font-weight: 600;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -6038,7 +6367,7 @@ export component AppWindow inherits Window {
 
                             Text {
                                 x: 20px;
-                                y: Theme.webk ? 148px : 182px;
+                                y: 182px;
                                 width: parent.width - 40px;
                                 height: 20px;
                                 text: root.info-subtitle;
@@ -6047,76 +6376,6 @@ export component AppWindow inherits Window {
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                                 overflow: elide;
-                            }
-                        }
-
-                        if Theme.webk: HorizontalLayout {
-                            padding-left: 16px;
-                            padding-right: 16px;
-                            padding-bottom: 12px;
-                            spacing: 8px;
-                            if root.info-can-mute: Rectangle {
-                                horizontal-stretch: 1;
-                                height: 54px;
-                                border-radius: 14px;
-                                background: webk-mute-touch.has-hover ? #383838 : #2b2b2b;
-                                webk-mute-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.toggle-mute();
-                                    }
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 3px;
-                                    HorizontalLayout {
-                                        alignment: center;
-                                        StrokeIcon {
-                                            size: 20px;
-                                            stroke-width: 1.9px;
-                                            tint: Theme.text;
-                                            commands: root.chat-muted ? "M18 8a6 6 0 0 0-9.3-5M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14M10.3 21a2 2 0 0 0 3.4 0M3 3l18 18" : "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0";
-                                        }
-                                    }
-                                    Text {
-                                        text: root.chat-muted ? @tr("Unmute") : @tr("Mute");
-                                        color: Theme.text;
-                                        font-size: 12px;
-                                        horizontal-alignment: center;
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                height: 54px;
-                                border-radius: 14px;
-                                background: webk-search-touch.has-hover ? #383838 : #2b2b2b;
-                                webk-search-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.info-open = false;
-                                        root.open-search();
-                                    }
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 3px;
-                                    HorizontalLayout {
-                                        alignment: center;
-                                        StrokeIcon {
-                                            size: 20px;
-                                            stroke-width: 1.9px;
-                                            tint: Theme.text;
-                                            commands: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4";
-                                        }
-                                    }
-                                    Text {
-                                        text: @tr("Search");
-                                        color: Theme.text;
-                                        font-size: 12px;
-                                        horizontal-alignment: center;
-                                    }
-                                }
                             }
                         }
 
@@ -6169,7 +6428,7 @@ export component AppWindow inherits Window {
                                 font-size: 14px;
                             }
                         }
-                        if root.info-lines.length > 0: Rectangle {
+                        if !Theme.webk && root.info-lines.length > 0: Rectangle {
                             height: 9px;
                             Rectangle {
                                 y: 4px;
@@ -6177,57 +6436,89 @@ export component AppWindow inherits Window {
                                 background: Theme.border;
                             }
                         }
-                        for line in root.info-lines: ProfileRow {
-                            line: line;
-                        }
-                        if root.info-media-tabs.length > 0: Rectangle {
-                            height: 9px;
+                        if root.info-lines.length > 0: HorizontalLayout {
+                            padding-left: Theme.webk ? 10px : 0px;
+                            padding-right: Theme.webk ? 10px : 0px;
                             Rectangle {
-                                y: 4px;
-                                height: 1px;
-                                background: Theme.border;
-                            }
-                        }
-                        if root.info-media-tabs.length > 0: info-tabs-flick := Flickable {
-                            height: 36px;
-                            content-width: max(media-tabs-row.preferred-width, self.width);
-                            TouchArea {
-                                width: parent.content-width;
-                                height: parent.height;
-                                scroll-event(event) => {
-                                    info-tabs-flick.content-x = max(min(0px, info-tabs-flick.width - info-tabs-flick.content-width), min(0px, info-tabs-flick.content-x + event.delta-y + event.delta-x));
-                                    accept
+                                horizontal-stretch: 1;
+                                background: Theme.webk ? Theme.raised : transparent;
+                                border-radius: Theme.webk ? 16px : 0px;
+                                clip: Theme.webk;
+                                VerticalLayout {
+                                    padding-top: Theme.webk ? 4px : 0px;
+                                    padding-bottom: Theme.webk ? 4px : 0px;
+                                    for line in root.info-lines: ProfileRow {
+                                        line: line;
+                                    }
                                 }
                             }
-                            media-tabs-row := HorizontalLayout {
-                                padding-left: 16px;
-                                padding-right: 16px;
-                                spacing: 6px;
-                                for tab in root.info-media-tabs: Rectangle {
-                                    height: 30px;
-                                    width: tab-txt.preferred-width + 20px;
-                                    y: 3px;
-                                    border-radius: 15px;
-                                    background: tab.kind == root.info-media-kind ? Theme.accent : tab-touch.has-hover ? Theme.hover : Theme.input;
-                                    tab-touch := TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => {
-                                            root.info-media-tab(tab.kind);
-                                        }
+                        }
+                        if !Theme.webk && root.info-media-tabs.length > 0: Rectangle {
+                            height: 9px;
+                            Rectangle {
+                                y: 4px;
+                                height: 1px;
+                                background: Theme.border;
+                            }
+                        }
+                        if root.info-media-tabs.length > 0: HorizontalLayout {
+                            padding-left: Theme.webk ? 10px : 0px;
+                            padding-right: Theme.webk ? 10px : 0px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: Theme.webk ? 42px : 36px;
+                                border-radius: Theme.webk ? 21px : 0px;
+                                background: Theme.webk ? Theme.raised : transparent;
+                                clip: Theme.webk;
+                                info-tabs-flick := Flickable {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    content-width: max(media-tabs-row.preferred-width, self.width);
+                                    TouchArea {
+                                        width: parent.content-width;
+                                        height: parent.height;
                                         scroll-event(event) => {
                                             info-tabs-flick.content-x = max(min(0px, info-tabs-flick.width - info-tabs-flick.content-width), min(0px, info-tabs-flick.content-x + event.delta-y + event.delta-x));
                                             accept
                                         }
                                     }
-                                    tab-txt := Text {
-                                        x: 10px;
-                                        width: self.preferred-width;
-                                        height: parent.height;
-                                        text: tab.label + " " + tab.count;
-                                        color: tab.kind == root.info-media-kind ? Theme.accent-text : Theme.text;
-                                        font-size: 13px;
-                                        font-weight: 600;
-                                        vertical-alignment: center;
+                                    media-tabs-row := HorizontalLayout {
+                                        padding-left: Theme.webk ? 6px : 16px;
+                                        padding-right: Theme.webk ? 6px : 16px;
+                                        spacing: 4px;
+                                        for tab in root.info-media-tabs: Rectangle {
+                                            height: Theme.webk ? 34px : 30px;
+                                            width: tab-txt.preferred-width + 22px;
+                                            y: Theme.webk ? 4px : 3px;
+                                            border-radius: Theme.webk ? 17px : 15px;
+                                            background: tab.kind == root.info-media-kind
+                                                ? (Theme.webk ? #8774e12e : Theme.accent)
+                                                : tab-touch.has-hover
+                                                    ? (Theme.webk ? #ffffff10 : Theme.hover)
+                                                    : (Theme.webk ? transparent : Theme.input);
+                                            tab-touch := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => {
+                                                    root.info-media-tab(tab.kind);
+                                                }
+                                                scroll-event(event) => {
+                                                    info-tabs-flick.content-x = max(min(0px, info-tabs-flick.width - info-tabs-flick.content-width), min(0px, info-tabs-flick.content-x + event.delta-y + event.delta-x));
+                                                    accept
+                                                }
+                                            }
+                                            tab-txt := Text {
+                                                x: 11px;
+                                                width: self.preferred-width;
+                                                height: parent.height;
+                                                text: tab.label + " " + tab.count;
+                                                color: tab.kind == root.info-media-kind
+                                                    ? (Theme.webk ? #a996ff : Theme.accent-text)
+                                                    : (Theme.webk ? Theme.dim : Theme.text);
+                                                font-size: 13px;
+                                                font-weight: 600;
+                                                vertical-alignment: center;
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -6242,31 +6533,45 @@ export component AppWindow inherits Window {
                                 vertical-alignment: center;
                             }
                         }
-                        for item in root.info-media-items: Rectangle {
-                            height: 48px;
-                            background: shared-item-touch.has-hover ? Theme.hover : transparent;
-                            shared-item-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.info-media-open(item.id, item.kind);
-                                }
-                            }
-                            VerticalLayout {
-                                padding-left: 20px;
-                                padding-right: 20px;
-                                alignment: center;
-                                spacing: 2px;
-                                Text {
-                                    text: item.title;
-                                    color: Theme.text;
-                                    font-size: 14px;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: item.subtitle;
-                                    color: Theme.dim;
-                                    font-size: 12px;
-                                    overflow: elide;
+                        if root.info-media-items.length > 0: HorizontalLayout {
+                            padding-left: Theme.webk ? 10px : 0px;
+                            padding-right: Theme.webk ? 10px : 0px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                background: Theme.webk ? Theme.raised : transparent;
+                                border-radius: Theme.webk ? 16px : 0px;
+                                clip: Theme.webk;
+                                VerticalLayout {
+                                    padding-top: Theme.webk ? 4px : 0px;
+                                    padding-bottom: Theme.webk ? 4px : 0px;
+                                    for item in root.info-media-items: Rectangle {
+                                        height: 48px;
+                                        background: shared-item-touch.has-hover ? Theme.hover : transparent;
+                                        shared-item-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.info-media-open(item.id, item.kind);
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            padding-left: 16px;
+                                            padding-right: 16px;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text {
+                                                text: item.title;
+                                                color: Theme.text;
+                                                font-size: 14px;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: item.subtitle;
+                                                color: Theme.dim;
+                                                font-size: 12px;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -6274,6 +6579,41 @@ export component AppWindow inherits Window {
                             height: 16px;
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Drag handle between the chat sidebar and the chat pane (resizes down to 76px avatar rail).
+    if root.stage == "ready" && !root.compact-mode: Rectangle {
+        x: (Theme.webk ? 14px : 0px) + root.left-w - (Theme.webk ? 0px : 3px);
+        y: Theme.webk ? 20px : 0px;
+        width: Theme.webk ? 14px : 7px;
+        height: parent.height - (Theme.webk ? 40px : 0px);
+        z: 10;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 3px;
+            height: 44px;
+            border-radius: 1.5px;
+            background: sidebar-drag.pressed ? Theme.accent : sidebar-drag.has-hover ? #ffffff44 : transparent;
+        }
+        sidebar-drag := TouchArea {
+            property <length> start-x;
+            property <length> start-w;
+            mouse-cursor: ew-resize;
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    self.start-x = self.absolute-position.x + self.mouse-x;
+                    self.start-w = root.left-w;
+                } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                    root.save-sidebar-width(root.sidebar-width);
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.sidebar-width = max(76px, min(min(480px, root.width * 0.45), self.start-w + (self.absolute-position.x + self.mouse-x - self.start-x)));
                 }
             }
         }

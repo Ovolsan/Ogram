@@ -61,10 +61,11 @@ fn layout_shot() {
     ui.set_chat_title("Канал 🇷🇺🇺🇦🇰🇿🏴󠁧󠁢󠁥󠁮󠁧󠁿 с длинным названием 😀".into());
     let lines = vec![
         ProfileLine {
+            kind: "bio".into(),
             value: "Описание канала: https://example.com/a/very/long/link/without/any/spaces/that/goes/on/and/on/and/on/forever".into(),
             label: "Описание".into(),
         },
-        ProfileLine { value: "@channel_name".into(), label: "Ссылка".into() },
+        ProfileLine { kind: "username".into(), value: "@channel_name".into(), label: "Ссылка".into() },
     ];
     ui.set_info_lines(ModelRc::new(VecModel::from(lines)));
     let messages: Vec<crate::MessageItem> = (0..4)
@@ -338,14 +339,21 @@ fn readme_shot() {
         },
     ];
     ui.set_messages(ModelRc::new(VecModel::from(msgs)));
+    let mem_mb = |label: &str| {
+        if let Some(m) = oxigram_core::mem::usage() {
+            println!("MEM {label}: {:.1} MB", m.bytes as f64 / (1024.0 * 1024.0));
+        }
+    };
     window.set_size(slint::PhysicalSize::new(1280, 760));
     ui.show().unwrap();
     ui.global::<crate::Theme>().set_webk(true);
     save(&window, 1280, 760, &path);
+    mem_mb("webk-main");
     if std::env::var_os("OXIGRAM_SHOT_ALL").is_some() {
         let out_dir = std::path::PathBuf::from(std::env::var("OXIGRAM_SHOT_DIR").unwrap());
         ui.global::<crate::Theme>().set_webk(false);
         save(&window, 1280, 760, &out_dir.join("screenshot-dark.png"));
+        mem_mb("dark-main");
         ui.global::<crate::Theme>().set_webk(true);
         ui.set_info_title("Oxigram News".into());
         ui.set_info_subtitle("1.2K subscribers".into());
@@ -353,8 +361,10 @@ fn readme_shot() {
         ui.set_info_color(crate::format::avatar_color(1));
         ui.set_info_can_mute(true);
         ui.set_info_lines(ModelRc::new(VecModel::from(vec![
-            ProfileLine { value: "@oxigram_news".into(), label: "Username".into() },
-            ProfileLine { value: "Fast native Telegram client in Rust & Slint (~15 MB RAM).".into(), label: "Bio".into() },
+            ProfileLine { kind: "username".into(), value: "@oxigram_news".into(), label: "Username".into() },
+            ProfileLine { kind: "bio".into(), value: "Fast native Telegram client in Rust & Slint (~15 MB RAM).".into(), label: "Bio".into() },
+            ProfileLine { kind: "birthday".into(), value: "February 4, 1984".into(), label: "Birthday".into() },
+            ProfileLine { kind: "groups".into(), value: "2 common groups".into(), label: "Common groups".into() },
         ])));
         ui.set_info_media_tabs(ModelRc::new(VecModel::from(vec![
             crate::SharedTab { kind: "photo".into(), label: "Photos".into(), count: 24 },
@@ -363,6 +373,21 @@ fn readme_shot() {
         ])));
         ui.set_info_media_kind("photo".into());
         ui.set_info_open(true);
+        // Settle the 200ms profile slide animation for the static preview capture.
+        std::thread::sleep(std::time::Duration::from_millis(260));
+        slint::platform::update_timers_and_animations();
         save(&window, 1280, 760, &out_dir.join("screenshot-webk-info.png"));
+        mem_mb("webk-info");
+        // Also capture the collapsed avatar-only sidebar and 130% zoom checks.
+        ui.set_info_open(false);
+        ui.set_sidebar_width(76.0);
+        std::thread::sleep(std::time::Duration::from_millis(260));
+        slint::platform::update_timers_and_animations();
+        save(&window, 1280, 760, &out_dir.join("screenshot-webk-mini.png"));
+        mem_mb("webk-mini");
+        ui.set_sidebar_width(310.0);
+        ui.global::<crate::Theme>().set_scale(1.3);
+        save(&window, 1280, 760, &out_dir.join("screenshot-webk-130.png"));
+        mem_mb("webk-130");
     }
 }

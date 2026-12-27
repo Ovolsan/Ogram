@@ -199,6 +199,17 @@ pub(crate) fn dialog_action(peer: i64, name: &str) {
         open_chat(peer);
         return;
     }
+    if name == "info" {
+        crate::profile::open();
+        return;
+    }
+    if name == "search" {
+        if let Some(ui) = ui() {
+            ui.set_info_open(false);
+            ui.invoke_open_search();
+        }
+        return;
+    }
     if name == "hidden-toggle" {
         crate::hidden::toggle_peer(peer);
         return;

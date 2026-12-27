@@ -2382,3 +2382,6 @@ msgstr "Тема Telegram Web K"
 
 msgid "Dark graphite look with purple accent inspired by Telegram Web K."
 msgstr "Тёмно-графитовый стиль с фиолетовым акцентом в духе Telegram Web K."
+
+msgid "More"
+msgstr "Ещё"

@@ -170,6 +170,50 @@ pub fn wire(ui: &AppWindow) {
         }
     });
 
+    ui.on_chat_header_menu(|x, y| {
+        let found = with_app(|app| {
+            let peer = app.chat?;
+            app.dialog(peer).cloned()
+        })
+        .flatten();
+        let Some(d) = found else { return };
+        let mut items = vec![
+            entry("info", &tr!("Info"), "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0"),
+            entry("search", &tr!("Search"), "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"),
+        ];
+        if d.kind != "saved" {
+            items.push(if d.muted {
+                entry("mute", &tr!("Unmute"), UNMUTE)
+            } else {
+                entry("mute", &tr!("Mute"), MUTE)
+            });
+        }
+        items.push(if d.pinned {
+            entry("pin", &tr!("Unpin"), UNPIN)
+        } else {
+            entry("pin", &tr!("Pin"), PIN)
+        });
+        items.push(entry("export", &tr!("Export chat"), SAVE));
+        if crate::hidden::has_passcode() {
+            let label = if crate::hidden::is_hidden(d.id) {
+                tr!("Unhide chat")
+            } else {
+                tr!("Hide chat")
+            };
+            items.push(entry("hidden-toggle", &label, PIN));
+        }
+        items.push(separator());
+        if d.kind != "channel" {
+            items.push(danger("clear", &tr!("Clear History"), CLEAR));
+        }
+        items.push(match d.kind.as_str() {
+            "group" => danger("delete", &tr!("Leave Group"), LEAVE),
+            "channel" => danger("delete", &tr!("Leave Channel"), LEAVE),
+            _ => danger("delete", &tr!("Delete Chat"), DELETE),
+        });
+        show(items, MenuTarget::Dialog(d.id), x, y);
+    });
+
     ui.on_send_menu(|x, y| {
         let Some(ui) = crate::ui() else { return };
         if ui.get_composer_text().trim().is_empty() || ui.get_bar_mode() == "edit" {

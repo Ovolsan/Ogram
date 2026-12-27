@@ -12,13 +12,15 @@ use crate::{AppWindow, ProfileLine, SharedItem, SharedTab, format, run, tg, ui, 
 /// The column's avatar is drawn at this size, in logical pixels.
 const PHOTO_PX: f32 = 120.0;
 
+pub fn open() {
+    if let Some(ui) = ui() {
+        ui.set_info_open(true);
+    }
+    load();
+}
+
 pub fn wire(window: &AppWindow) {
-    window.on_open_info(|| {
-        if let Some(ui) = ui() {
-            ui.set_info_open(true);
-        }
-        load();
-    });
+    window.on_open_info(open);
     window.on_info_media_tab(|kind| {
         let Some(Some((peer, generation))) = with_app(|app| app.chat.map(|p| (p, app.generation))) else {
             return;
@@ -281,32 +283,37 @@ fn birthday(value: &str) -> String {
 
 fn lines(info: &PeerInfo) -> Vec<ProfileLine> {
     let group_like = info.kind == "group" || info.kind == "channel";
-    let line = |value: String, label: &str| ProfileLine { value: value.into(), label: label.into() };
+    let line = |kind: &str, value: String, label: &str| ProfileLine {
+        kind: kind.into(),
+        value: value.into(),
+        label: label.into(),
+    };
     let mut rows = Vec::new();
     if let Some(phone) = info.phone.as_deref().filter(|p| !p.is_empty()) {
         let phone = phone.trim_start_matches('+');
-        rows.push(line(format!("+{phone}"), &tr!("Phone")));
+        rows.push(line("phone", format!("+{phone}"), &tr!("Phone")));
     }
     if let Some(name) = info.username.as_deref().filter(|u| !u.is_empty()) {
-        rows.push(line(format!("@{name}"), &if group_like { tr!("Link") } else { tr!("Username") }));
+        rows.push(line("username", format!("@{name}"), &if group_like { tr!("Link") } else { tr!("Username") }));
     }
     if let Some(day) = info.birthday.as_deref().filter(|b| !b.is_empty()) {
-        rows.push(line(birthday(day), &tr!("Birthday")));
+        rows.push(line("birthday", birthday(day), &tr!("Birthday")));
     }
     if !info.about.trim().is_empty() {
-        rows.push(line(info.about.trim().to_owned(), &if group_like { tr!("Description") } else { tr!("Bio") }));
+        rows.push(line("bio", info.about.trim().to_owned(), &if group_like { tr!("Description") } else { tr!("Bio") }));
     }
     if let Some(n) = info.common_chats.filter(|n| *n > 0) {
         rows.push(line(
+            "groups",
             trn!("{n} common group", "{n} common groups", n),
             &tr!("Common groups"),
         ));
     }
     if let Some(link) = info.invite_link.as_deref().filter(|l| !l.is_empty()) {
-        rows.push(line(link.to_owned(), &tr!("Invite link")));
+        rows.push(line("invite", link.to_owned(), &tr!("Invite link")));
     }
     if !info.participants.is_empty() {
-        rows.push(line(info.participants.join("\n"), &tr!("Members")));
+        rows.push(line("members", info.participants.join("\n"), &tr!("Members")));
     }
     rows
 }
