@@ -11,6 +11,9 @@ Rust talks MTProto directly and draws its own window. No TDLib, no Electron, no 
 
 **English** · [Русский](README.ru.md)
 
+<br><br>
+<img src="docs/screenshot.png" width="880" alt="Oxigram screenshot">
+
 </div>
 
 ## Why

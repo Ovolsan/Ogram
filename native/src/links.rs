@@ -1,11 +1,13 @@
-//! Links in message text: bare URLs, hidden links (TextUrl), @mentions,
-//! mentions by name, #hashtags and e-mail addresses.
+//! Links and text formatting in message text: bare URLs, hidden links
+//! (TextUrl), @mentions, mentions by name, #hashtags, e-mail addresses, bold,
+//! italic, underline, strikethrough, inline code, code blocks, and quotes.
 //!
-//! The bubble draws a message with links through Slint's `StyledText`, built
-//! from markdown. Everything that is not a link is escaped, so the message's
-//! own characters never turn into markup. Where a link points is encoded in
-//! its target: `oxi-hidden:`, `oxi-mention:`, `oxi-user:` and `oxi-tag:` are
-//! handled here; anything else is a plain URL for the browser.
+//! The bubble draws formatted messages through Slint's built-in `StyledText`
+//! from markdown — no extra vendored Slint patches needed. Everything that is
+//! not a link or code span is escaped so literal characters never turn into
+//! markup. Targets prefixed with `oxi-hidden:`, `oxi-mention:`, `oxi-user:`,
+//! `oxi-poll:`, and `oxi-tag:` are handled here; everything else opens in the
+//! browser.
 
 use oxigram_core::actions;
 use oxigram_core::tr;
@@ -139,26 +141,171 @@ pub fn copy_link(id: i32, action: &str) {
     crate::menus::toast(tr!("Link copied"));
 }
 
-/// The text with its links as markdown for `StyledText`, or `None` when the
-/// message has no links (it is then drawn as plain text, which is cheaper).
+const F_BOLD: u8 = 1;
+const F_ITALIC: u8 = 2;
+const F_UNDERLINE: u8 = 4;
+const F_STRIKE: u8 = 8;
+const F_CODE: u8 = 16;
+const F_QUOTE: u8 = 32;
+
+/// Emits `text` as Slint `StyledText` markdown with formatting and links, or
+/// `None` when the message has no formatting/links (drawn as plain `Text`).
 pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
-    let spans = spans(text, entities);
-    if spans.is_empty() {
+    let link_spans = spans(text, entities);
+    let mut style_spans: Vec<(usize, usize, u8)> = Vec::new();
+    for entity in entities {
+        let flag = match entity.kind.as_str() {
+            "bold" => F_BOLD,
+            "italic" => F_ITALIC,
+            "underline" => F_UNDERLINE,
+            "strike" => F_STRIKE,
+            "code" | "pre" => F_CODE,
+            "quote" | "collapsedQuote" => F_QUOTE,
+            _ => continue,
+        };
+        if let Some((start, end)) = byte_range(text, entity.offset, entity.length) {
+            style_spans.push((start, end, flag));
+        }
+    }
+    if link_spans.is_empty() && style_spans.is_empty() {
         return None;
     }
-    let mut out = String::with_capacity(text.len() * 2);
-    let mut at = 0;
-    for (start, end, target, _) in &spans {
-        escape_into(&mut out, &text[at..*start], at == 0 || text[..at].ends_with('\n'));
-        out.push('[');
-        escape_into(&mut out, &text[*start..*end], false);
-        out.push_str("](<");
-        out.push_str(&escape_target(target));
-        out.push_str(">)");
-        at = *end;
+
+    // Collect every byte boundary where formatting, links, quotes, or lines change.
+    let mut cuts = Vec::with_capacity(2 + (link_spans.len() + style_spans.len()) * 2);
+    cuts.push(0);
+    cuts.push(text.len());
+    for &(s, e, _) in &style_spans {
+        cuts.push(s);
+        cuts.push(e);
     }
-    escape_into(&mut out, &text[at..], false);
+    for &(s, e, _, _) in &link_spans {
+        cuts.push(s);
+        cuts.push(e);
+    }
+    for (i, b) in text.bytes().enumerate() {
+        if b == b'\n' {
+            cuts.push(i);
+            cuts.push(i + 1);
+        }
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+
+    let mut out = String::with_capacity(text.len() * 2);
+    let mut line_start = true;
+    for pair in cuts.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if a >= b {
+            continue;
+        }
+        let seg = &text[a..b];
+        if seg == "\n" {
+            if line_start {
+                out.push('\u{200B}');
+            }
+            out.push('\n');
+            line_start = true;
+            continue;
+        }
+        let mut flags = 0u8;
+        for &(s, e, f) in &style_spans {
+            if s <= a && b <= e {
+                flags |= f;
+            }
+        }
+        let link = link_spans
+            .iter()
+            .find(|(s, e, _, _)| *s <= a && b <= *e)
+            .map(|(_, _, tgt, _)| tgt.as_str());
+
+        if line_start && (flags & F_QUOTE) != 0 {
+            out.push_str("▎\u{00A0}");
+            line_start = false;
+        }
+
+        if (flags & F_CODE) != 0 {
+            let clean = seg.trim_end_matches('\r');
+            if !clean.is_empty() {
+                if let Some(tgt) = link {
+                    out.push('[');
+                    push_code(&mut out, clean);
+                    out.push_str("](<");
+                    out.push_str(&escape_target(tgt));
+                    out.push_str(">)");
+                } else {
+                    push_code(&mut out, clean);
+                }
+                line_start = false;
+            }
+            continue;
+        }
+
+        let clean = seg.replace('\r', "");
+        if clean.is_empty() {
+            continue;
+        }
+        if link.is_some() {
+            out.push('[');
+        }
+        if (flags & F_BOLD) != 0 {
+            out.push_str("**");
+        }
+        if (flags & F_ITALIC) != 0 {
+            out.push('*');
+        }
+        if (flags & F_UNDERLINE) != 0 {
+            out.push_str("<u>");
+        }
+        if (flags & F_STRIKE) != 0 {
+            out.push_str("~~");
+        }
+        escape_into(&mut out, &clean, line_start);
+        if (flags & F_STRIKE) != 0 {
+            out.push_str("~~");
+        }
+        if (flags & F_UNDERLINE) != 0 {
+            out.push_str("</u>");
+        }
+        if (flags & F_ITALIC) != 0 {
+            out.push('*');
+        }
+        if (flags & F_BOLD) != 0 {
+            out.push_str("**");
+        }
+        if let Some(tgt) = link {
+            out.push_str("](<");
+            out.push_str(&escape_target(tgt));
+            out.push_str(">)");
+        }
+        line_start = false;
+    }
     Some(out)
+}
+
+/// Wraps `seg` in enough backticks so embedded backticks stay literal.
+fn push_code(out: &mut String, seg: &str) {
+    let mut max_run = 0usize;
+    let mut cur = 0usize;
+    for ch in seg.chars() {
+        if ch == '`' {
+            cur += 1;
+            max_run = max_run.max(cur);
+        } else {
+            cur = 0;
+        }
+    }
+    let fence = "`".repeat(max_run + 1);
+    let pad = seg.starts_with('`') || seg.ends_with('`');
+    out.push_str(&fence);
+    if pad {
+        out.push(' ');
+    }
+    out.push_str(seg);
+    if pad {
+        out.push(' ');
+    }
+    out.push_str(&fence);
 }
 
 /// Markdown-safe text: every ASCII punctuation character escaped, leading
@@ -322,7 +469,39 @@ mod tests {
     #[test]
     fn plain_text_has_no_markdown() {
         assert_eq!(markdown("hello *world*", &[]), None);
-        assert_eq!(markdown("bold", &[entity("bold", 0, 4, None)]), None);
+        assert_eq!(markdown("+49 123", &[entity("phone", 0, 7, None)]), None);
+    }
+
+    #[test]
+    fn styles_and_quotes_parse_in_slint() {
+        let text = "hi bold italic under strike code\nquoted";
+        let entities = [
+            entity("bold", 3, 4, None),
+            entity("italic", 8, 6, None),
+            entity("underline", 15, 5, None),
+            entity("strike", 21, 6, None),
+            entity("code", 28, 4, None),
+            entity("quote", 33, 6, None),
+        ];
+        let md = markdown(text, &entities).unwrap();
+        assert!(md.contains("**bold**"), "{md}");
+        assert!(md.contains("*italic*"), "{md}");
+        assert!(md.contains("<u>under</u>"), "{md}");
+        assert!(md.contains("~~strike~~"), "{md}");
+        assert!(md.contains("`code`"), "{md}");
+        assert!(md.contains("▎\u{00A0}quoted"), "{md}");
+        let parsed = slint::StyledText::from_markdown(&md);
+        assert!(parsed.is_ok(), "{md:?} -> {parsed:?}");
+    }
+
+    #[test]
+    fn code_with_backticks_and_overlapping_styles() {
+        let md = markdown("a`b", &[entity("code", 0, 3, None)]).unwrap();
+        assert_eq!(md, "``a`b``");
+        assert!(slint::StyledText::from_markdown(&md).is_ok());
+
+        let md = markdown("hello world", &[entity("bold", 0, 8, None), entity("italic", 4, 7, None)]).unwrap();
+        assert!(slint::StyledText::from_markdown(&md).is_ok(), "{md}");
     }
 
     #[test]

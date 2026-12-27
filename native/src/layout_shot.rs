@@ -215,3 +215,130 @@ fn layout_shot() {
         ui.set_country_open(false);
     }
 }
+
+#[test]
+#[ignore]
+fn readme_shot() {
+    let Ok(dir) = std::env::var("OXIGRAM_SHOT_DIR") else { return };
+    let path = std::path::PathBuf::from(dir).join("screenshot.png");
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen(window.clone()))).unwrap();
+    crate::i18n::set_language("en");
+    let ui = AppWindow::new().unwrap();
+    crate::i18n::set_language("en");
+    ui.set_stage("ready".into());
+    ui.set_folder_tabs(ModelRc::new(VecModel::from(vec![
+        crate::FolderTab { title: "All Chats".into(), unread: 0, on: true },
+        crate::FolderTab { title: "Work".into(), unread: 3, on: false },
+        crate::FolderTab { title: "Channels".into(), unread: 12, on: false },
+    ])));
+    ui.set_archived_count(18);
+    ui.set_archived_label("18 chats".into());
+    let dialogs = vec![
+        ("Oxigram News", "O", "v0.5.2 is live with rich formatting", "14:20", 0, true, false, 1i64),
+        ("Rust Devs", "R", "Anyone tried Slint 1.19 yet?", "14:05", 5, false, true, 2),
+        ("Alex", "A", "Sent the release build", "13:48", 0, false, false, 3),
+        ("Design Chat", "D", "Those rounded rows look crisp", "12:11", 2, false, false, 4),
+        ("Linux Corner", "L", "AppImage runs cleanly across distros!", "11:30", 0, false, true, 5),
+        ("Notes", "N", "Remember to check issue #49", "Yesterday", 0, false, false, 6),
+        ("BotFather", "B", "/setcommands updated", "Mon", 0, false, false, 7),
+    ]
+    .into_iter()
+    .map(|(title, initial, preview, time, unread, active, online, id)| DialogItem {
+        title: title.into(),
+        initial: initial.into(),
+        preview: preview.into(),
+        time: time.into(),
+        unread,
+        color: crate::format::avatar_color(id),
+        active,
+        online,
+        pinned: id == 1,
+        ..Default::default()
+    })
+    .collect::<Vec<_>>();
+    ui.set_dialogs(ModelRc::new(VecModel::from(dialogs)));
+    ui.set_chat_open(true);
+    ui.set_chat_title("Oxigram News".into());
+    ui.set_chat_initial("O".into());
+    ui.set_chat_color(crate::format::avatar_color(1));
+    ui.set_chat_subtitle("1.2K subscribers".into());
+    ui.set_chat_can_post(true);
+    ui.set_update_version("0.5.2".into());
+    ui.set_update_level("major".into());
+
+    let intro = "Welcome to Oxigram — native Rust & Slint client.\nSupports bold, underline, inline code, and quotes:\n~15 MB RAM with zero Electron or WebView.\nDetails at github.com/Timon2306/oxigram";
+    let span = |kind: &str, needle: &str, target: Option<&str>| {
+        let byte_start = intro.find(needle).unwrap();
+        let offset = intro[..byte_start].encode_utf16().count() as i32;
+        let length = needle.encode_utf16().count() as i32;
+        oxigram_core::store::chats::Entity {
+            kind: kind.into(),
+            offset,
+            length,
+            target: target.map(Into::into),
+        }
+    };
+    let intro_entities = [
+        span("bold", "bold", None),
+        span("underline", "underline", None),
+        span("code", "inline code", None),
+        span("quote", "~15 MB RAM with zero Electron or WebView.", None),
+        span("url", "github.com/Timon2306/oxigram", None),
+    ];
+    let intro_rich = slint::StyledText::from_markdown(&crate::links::markdown(intro, &intro_entities).unwrap()).unwrap();
+    let msgs = vec![
+        crate::MessageItem {
+            id: 1,
+            text: intro.into(),
+            rich: intro_rich,
+            linked: true,
+            multiline: true,
+            wide: true,
+            tail: true,
+            time: "14:18".into(),
+            buttons: ModelRc::new(VecModel::from(vec![
+                crate::ButtonRow {
+                    items: ModelRc::new(VecModel::from(vec![
+                        crate::KeyButton { text: "Releases".into(), link: true, row: 0, col: 0 },
+                        crate::KeyButton { text: "Source".into(), link: true, row: 0, col: 1 },
+                    ])),
+                },
+            ])),
+            ..Default::default()
+        },
+        crate::MessageItem {
+            id: 2,
+            text: "Clean and tiny. Just tested on Windows & Linux — runs great!".into(),
+            outgoing: true,
+            reply: true,
+            reply_who: "Oxigram News".into(),
+            reply_text: "Welcome to Oxigram — native Rust & Slint client.".into(),
+            ticks: 2,
+            tail: true,
+            multiline: true,
+            time: "14:20".into(),
+            ..Default::default()
+        },
+        crate::MessageItem {
+            id: 3,
+            text: "Here is the changelog summary:".into(),
+            wide: false,
+            tail: true,
+            time: "14:20".into(),
+            files: ModelRc::new(VecModel::from(vec![crate::FileItem {
+                id: 3,
+                name: "oxigram-v0.5.2-notes.pdf".into(),
+                ext: "PDF".into(),
+                size: "248 KB".into(),
+                state: 0,
+                progress: 0.0,
+            }])),
+            ..Default::default()
+        },
+    ];
+    ui.set_messages(ModelRc::new(VecModel::from(msgs)));
+    window.set_size(slint::PhysicalSize::new(1180, 720));
+    ui.show().unwrap();
+    save(&window, 1180, 720, &path);
+}
