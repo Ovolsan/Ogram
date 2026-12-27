@@ -12,7 +12,7 @@ Rust сам говорит с серверами Telegram по MTProto и сам
 [English](README.md) · **Русский**
 
 <br><br>
-<img src="docs/screenshot.png" width="880" alt="Скриншот Oxigram">
+<img src="docs/screenshot-webk.png" width="880" alt="Скриншот Oxigram">
 
 </div>
 
