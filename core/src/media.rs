@@ -246,6 +246,15 @@ pub fn composer_thumb(document: &tl::types::Document) -> Option<ImageSource> {
     None
 }
 
+/// Inline JPEG thumbnail bytes embedded directly inside the Telegram response
+/// (`PhotoSize::PhotoCachedSize`), when present — avoids any network download.
+pub fn cached_thumb_bytes(document: &tl::types::Document) -> Option<&[u8]> {
+    document.thumbs.as_deref()?.iter().find_map(|size| match size {
+        tl::enums::PhotoSize::PhotoCachedSize(s) if !s.bytes.is_empty() => Some(s.bytes.as_slice()),
+        _ => None,
+    })
+}
+
 /// Downloads `source` to `path`. The file appears under its final name only
 /// once complete, so a half-written picture is never served.
 pub async fn fetch(client: &Client, source: &ImageSource, path: &Path) -> Result<(), UiError> {

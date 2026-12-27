@@ -2385,3 +2385,6 @@ msgstr "Темно-графітовий стиль із фіолетовим а�
 
 msgid "More"
 msgstr "Ще"
+
+msgid "Recent"
+msgstr "Недавні"

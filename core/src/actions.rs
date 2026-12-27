@@ -480,36 +480,81 @@ pub struct ComposerMedia {
     raw: tl::types::Document,
 }
 
+#[derive(Clone, Debug)]
+pub struct StickerPackInfo {
+    pub id: i64,
+    pub access_hash: i64,
+    pub title: String,
+}
+
+fn documents_to_media(documents: Vec<tl::enums::Document>, limit: Option<usize>) -> Vec<ComposerMedia> {
+    let mut seen = std::collections::HashSet::new();
+    let iter = documents.into_iter().filter_map(|document| {
+        let tl::enums::Document::Document(raw) = document else { return None };
+        if !seen.insert(raw.id) {
+            return None;
+        }
+        let label = raw
+            .attributes
+            .iter()
+            .find_map(|attribute| match attribute {
+                tl::enums::DocumentAttribute::Sticker(sticker) => Some(sticker.alt.clone()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        Some(ComposerMedia { id: raw.id, label, raw })
+    });
+    match limit {
+        Some(n) => iter.take(n).collect(),
+        None => iter.collect(),
+    }
+}
+
+pub async fn sticker_sets(tg: &Telegram) -> Result<Vec<StickerPackInfo>, UiError> {
+    let handles = tg.handles().await?;
+    let tl::enums::messages::AllStickers::Stickers(installed) =
+        handles.client.invoke(&tl::functions::messages::GetAllStickers { hash: 0 }).await?
+    else {
+        return Ok(Vec::new());
+    };
+    Ok(installed
+        .sets
+        .into_iter()
+        .map(|tl::enums::StickerSet::Set(pack)| StickerPackInfo {
+            id: pack.id,
+            access_hash: pack.access_hash,
+            title: pack.title,
+        })
+        .collect())
+}
+
+pub async fn sticker_set(
+    tg: &Telegram,
+    id: i64,
+    access_hash: i64,
+) -> Result<Vec<ComposerMedia>, UiError> {
+    let handles = tg.handles().await?;
+    let request = tl::functions::messages::GetStickerSet {
+        stickerset: tl::types::InputStickerSetId { id, access_hash }.into(),
+        hash: 0,
+    };
+    let tl::enums::messages::StickerSet::Set(result) = handles.client.invoke(&request).await? else {
+        return Ok(Vec::new());
+    };
+    Ok(documents_to_media(result.documents, None))
+}
+
 pub async fn composer_media(tg: &Telegram, stickers: bool) -> Result<Vec<ComposerMedia>, UiError> {
     let handles = tg.handles().await?;
     let client = &handles.client;
     let documents = if stickers {
-        let mut documents = match client
+        match client
             .invoke(&tl::functions::messages::GetRecentStickers { attached: false, hash: 0 })
             .await?
         {
             tl::enums::messages::RecentStickers::Stickers(recent) => recent.stickers,
             _ => Vec::new(),
-        };
-        if documents.len() < 12
-            && let tl::enums::messages::AllStickers::Stickers(installed) =
-                client.invoke(&tl::functions::messages::GetAllStickers { hash: 0 }).await?
-        {
-            for tl::enums::StickerSet::Set(pack) in installed.sets.into_iter().take(1) {
-                let request = tl::functions::messages::GetStickerSet {
-                    stickerset: tl::types::InputStickerSetId {
-                        id: pack.id,
-                        access_hash: pack.access_hash,
-                    }
-                    .into(),
-                    hash: 0,
-                };
-                if let Ok(tl::enums::messages::StickerSet::Set(result)) = client.invoke(&request).await {
-                    documents.extend(result.documents);
-                }
-            }
         }
-        documents
     } else {
         match client
             .invoke(&tl::functions::messages::GetSavedGifs { hash: 0 })
@@ -519,29 +564,21 @@ pub async fn composer_media(tg: &Telegram, stickers: bool) -> Result<Vec<Compose
             _ => Vec::new(),
         }
     };
-    let mut seen = std::collections::HashSet::new();
-    Ok(documents
-        .into_iter()
-        .filter_map(|document| {
-            let tl::enums::Document::Document(raw) = document else { return None };
-            if !seen.insert(raw.id) {
-                return None;
-            }
-            let label = raw
-                .attributes
-                .iter()
-                .find_map(|attribute| match attribute {
-                    tl::enums::DocumentAttribute::Sticker(sticker) => Some(sticker.alt.clone()),
-                    _ => None,
-                })
-                .unwrap_or_default();
-            Some(ComposerMedia { id: raw.id, label, raw })
-        })
-        .take(72)
-        .collect())
+    Ok(documents_to_media(documents, Some(72)))
 }
 
 pub async fn composer_thumbnail(tg: &Telegram, media: &ComposerMedia) -> Result<String, UiError> {
+    // Fast path: inline PhotoCachedSize bytes already delivered inside GetSavedGifs/stickers.
+    if let Some(bytes) = crate::media::cached_thumb_bytes(&media.raw) {
+        let path = tg.cache_dir.join("picker").join(format!("{}.jpg", media.id));
+        if !path.is_file() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&path, crate::vault::seal_media(bytes.to_vec()));
+        }
+        return Ok(path.to_string_lossy().into_owned());
+    }
     let handles = tg.handles().await?;
     let source = crate::media::composer_thumb(&media.raw)
         .ok_or_else(|| UiError::new("MEDIA_EMPTY", "the picture is not available"))?;

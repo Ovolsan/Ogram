@@ -5,11 +5,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use oxigram_core::actions::{self, ComposerMedia};
+use oxigram_core::actions::{self, ComposerMedia, StickerPackInfo};
 use oxigram_core::tr;
 use slint::{Image, Model, ModelRc, SharedString, VecModel};
 
-use crate::{AppWindow, PickerItem, PickerRow, format, menus, messages::Compose, run, tg, ui, with_app};
+use crate::{AppWindow, PickerItem, PickerPack, PickerRow, format, menus, messages::Compose, run, tg, ui, with_app};
 
 const EMOJI: &[&str] = &[
     "😀", "😃", "😄", "😁", "😅", "😂", "🤣", "🥲",
@@ -42,6 +42,7 @@ struct State {
     assets: Vec<Arc<ComposerMedia>>,
     cached_stickers: Option<Vec<Arc<ComposerMedia>>>,
     cached_gifs: Option<Vec<Arc<ComposerMedia>>>,
+    cached_packs: Option<Vec<StickerPackInfo>>,
     rows: Vec<Rc<VecModel<PickerItem>>>,
 }
 
@@ -52,6 +53,7 @@ thread_local! {
 pub fn wire(window: &AppWindow) {
     window.on_picker_load(load);
     window.on_picker_pick(pick);
+    window.on_picker_pick_pack(pick_pack);
     window.on_picker_append(|text, emoji| {
         let mut text = text.to_string();
         text.push_str(&emoji);
@@ -158,6 +160,10 @@ fn load(tab: SharedString) {
         return;
     }
     let stickers = tab == "stickers";
+    if stickers {
+        load_pack_list();
+        ui.set_picker_pack_id("0".into());
+    }
     let cached = PICKER.with(|picker| {
         let state = picker.borrow();
         if stickers { state.cached_stickers.clone() } else { state.cached_gifs.clone() }
@@ -187,6 +193,98 @@ fn load(tab: SharedString) {
                         }
                     });
                     show_assets(if stickers { "stickers" } else { "gifs" }, assets);
+                }
+                Err(err) => ui.set_picker_note(format::error(&err).into()),
+            }
+        },
+    );
+}
+
+fn show_packs(packs: &[StickerPackInfo]) {
+    let Some(ui) = ui() else { return };
+    let mut items = vec![PickerPack { id: "0".into(), title: tr!("Recent").into() }];
+    for pack in packs {
+        items.push(PickerPack {
+            id: pack.id.to_string().into(),
+            title: pack.title.as_str().into(),
+        });
+    }
+    ui.set_picker_packs(ModelRc::new(VecModel::from(items)));
+}
+
+fn load_pack_list() {
+    let cached = PICKER.with(|picker| picker.borrow().cached_packs.clone());
+    if let Some(packs) = cached {
+        show_packs(&packs);
+        return;
+    }
+    run(
+        async move { actions::sticker_sets(tg()).await },
+        move |result| {
+            let Ok(packs) = result else { return };
+            PICKER.with(|picker| picker.borrow_mut().cached_packs = Some(packs.clone()));
+            if ui().is_some_and(|ui| ui.get_picker_open() && ui.get_picker_tab() == "stickers") {
+                show_packs(&packs);
+            }
+        },
+    );
+}
+
+fn pick_pack(pack_id: SharedString) {
+    let Some(ui) = ui() else { return };
+    let revision = PICKER.with(|picker| {
+        let mut state = picker.borrow_mut();
+        state.revision = state.revision.wrapping_add(1);
+        state.revision
+    });
+    ui.set_picker_pack_id(pack_id.clone());
+    ui.set_picker_note(Default::default());
+    if pack_id == "0" {
+        let cached = PICKER.with(|picker| picker.borrow().cached_stickers.clone());
+        if let Some(assets) = cached {
+            show_assets("stickers", assets);
+            return;
+        }
+        show("stickers", Vec::new(), Vec::new());
+        ui.set_picker_note(tr!("Loading…").into());
+        run(
+            async move { actions::composer_media(tg(), true).await },
+            move |result| {
+                let valid = PICKER.with(|picker| picker.borrow().revision == revision);
+                let Some(ui) = crate::ui().filter(|ui| valid && ui.get_picker_open()) else {
+                    return;
+                };
+                match result {
+                    Ok(assets) => {
+                        let assets: Vec<Arc<ComposerMedia>> = assets.into_iter().map(Arc::new).collect();
+                        PICKER.with(|picker| picker.borrow_mut().cached_stickers = Some(assets.clone()));
+                        show_assets("stickers", assets);
+                    }
+                    Err(err) => ui.set_picker_note(format::error(&err).into()),
+                }
+            },
+        );
+        return;
+    }
+    let Ok(target_id) = pack_id.parse::<i64>() else { return };
+    let Some(pack) = PICKER.with(|picker| {
+        picker.borrow().cached_packs.as_ref()?.iter().find(|p| p.id == target_id).cloned()
+    }) else {
+        return;
+    };
+    show("stickers", Vec::new(), Vec::new());
+    ui.set_picker_note(tr!("Loading…").into());
+    run(
+        async move { actions::sticker_set(tg(), pack.id, pack.access_hash).await },
+        move |result| {
+            let valid = PICKER.with(|picker| picker.borrow().revision == revision);
+            let Some(ui) = crate::ui().filter(|ui| valid && ui.get_picker_open()) else {
+                return;
+            };
+            match result {
+                Ok(assets) => {
+                    let assets: Vec<Arc<ComposerMedia>> = assets.into_iter().map(Arc::new).collect();
+                    show_assets("stickers", assets);
                 }
                 Err(err) => ui.set_picker_note(format::error(&err).into()),
             }
