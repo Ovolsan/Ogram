@@ -40,23 +40,27 @@ is no browser engine and no GPU driver in memory.
 <td width="50%" valign="top">
 
 **💬 Chats**
-- Chat folders as tabs, Archive, pinned chats, pinned message banner
-- Search across chats and inside one (Ctrl+F)
-- Mute, mark read/unread, archive, clear, leave
-- Drafts per chat, contacts, a profile column
-- "Typing…" in the header and the chat list
-- Back/Forward chat navigation with Mouse 4 / Mouse 5
+- Chat folders as tabs (reorderable via right-click), Archive, pinned chats, pinned message banner
+- Compact single-column mode for small screens and handhelds
+- Hidden chats protected by a second passcode (Argon2id vault)
+- Search across chats and inside one (`Ctrl+F`); open unread chats at the first unread message
+- Mute, mark read/unread, archive, clear, leave, contacts, per-chat drafts
+- Profile column with group members and shared media tabs (Photos, Files, Links…)
+- Chat export (text-only, full with media, or HTML viewer) with incremental updates
+- "Typing…" in the header and the chat list; Back/Forward with `Mouse 4` / `Mouse 5`
 
 </td>
 <td width="50%" valign="top">
 
 **✉️ Messages**
-- Replies, editing, forwarding, deleting, pinning, copy message link
-- Select several messages to forward or delete
-- Channel post comments (opens the discussion thread)
-- Group sender avatars, reactions (custom emoji too), read ticks
-- Colour emoji without a GPU; emoji, sticker and GIF picker
-- `**bold**`, `__italic__`, `||spoiler||` (masked until clicked)
+- Replies, editing, forwarding, deleting, pinning, copy message link, multi-select
+- Right-click Send menu: send without sound, schedule message (presets or custom time), send when online
+- Rich formatting: `**bold**`, `__italic__`, `<u>underline</u>`, `||spoiler||`, `` `code` ``, fenced code blocks (with language), and collapsible quotes (`> ` / `>> `)
+- Polls viewer and voting modal
+- Bot Menu button, command list, and `/` autocomplete
+- Channel post comments open as a dedicated discussion thread
+- Group sender avatars, reactions (custom emoji too), read ticks, colour emoji without a GPU
+- Emoji, sticker and GIF picker; scrollable and resizable message composer
 
 </td>
 </tr>
@@ -64,23 +68,24 @@ is no browser engine and no GPU driver in memory.
 <td valign="top">
 
 **🖼️ Media**
-- Photos and albums, a full-window viewer
+- Photos and albums; full-window viewer with zoom, pan and arrow navigation
 - Video & round video messages play inside the app (Windows 8+, macOS, Linux with GStreamer)
-- Voice messages with a waveform; music player with queue, volume and repeat
-- Send files by button, Ctrl+V or drag and drop; albums, progress, cancel
-- "Memory saver" switches for avatars, pictures, GIFs, custom emoji
+- Voice messages with waveform; music player with queue, volume and repeat (`.mp3`, `.m4a`, `.aac`, `.opus`, `.flac`, `.wav`, unplayable files fall back to a file card)
+- Send files by button, `Ctrl+V` or drag and drop; albums, progress, cancel
+- "Memory saver" switches for avatars, pictures, GIFs, stickers and custom emoji
 
 </td>
 <td valign="top">
 
 **🖥️ Desktop**
+- Telegram Web K theme by default (floating graphite panels, purple accent, doodle wallpaper, bubble tails); classic Dark and Light themes in Settings
+- Default `0.90` scale and `Ctrl + wheel` UI zoom (`0.60–1.60`) across chats, list, menus and profile panel
+- Auto-update check with a color-coded update badge by importance (`patch`, `major`, `critical`)
 - Notifications (including incoming call alerts) respecting muted chats; "mute all" in the tray
 - Tray mode, start with the system, portable mode (`portable` marker), one running copy
-- Local passcode: data on disk encrypted (Argon2id, ChaCha20-Poly1305), auto-lock, Ctrl+L
-- SOCKS5 and HTTP proxies, or the built-in WebSocket bypass (through
-  Telegram Web's addresses, no server needed), set up before the API keys
-- Light and dark themes, scalable text across chats, list and menus
-- Keyboard first: Ctrl+Tab, ↑ to edit, Ctrl+F, Esc
+- Local passcode: data on disk encrypted (Argon2id, ChaCha20-Poly1305), auto-lock, `Ctrl+L`
+- SOCKS5 and HTTP proxies, or the built-in WebSocket bypass (through Telegram Web's addresses, no server needed), set up before the API keys
+- Keyboard first: `Ctrl+Tab`, `↑` to edit, `Ctrl+F`, `Esc`
 
 </td>
 </tr>
@@ -101,10 +106,11 @@ Installers are attached to the [releases](https://github.com/Timon2306/oxigram/r
 | `oxigram-windows-*-portable.zip` | Windows portable archive (`portable` marker keeps data in the folder) |
 | `oxigram-linux-x64-….deb` | Ubuntu 20.04+, Debian 11+, Mint (x64) |
 | `oxigram-linux-arm64-….deb` | Ubuntu 20.04+, Debian 11+ (ARM64) |
-| `oxigram-linux-x64-….AppImage` / `…arm64….AppImage` | other distributions (glibc 2.31+: ALT p10, Fedora 33 and newer) |
+| `oxigram-linux-x64-….AppImage` / `…arm64….AppImage` | other distributions (`glibc 2.31+`) |
 | `oxigram-linux-x64-portable.tar.gz` / `…arm64-portable.tar.gz` | Linux portable archive |
 | `oxigram-macos-apple-silicon-….dmg` | Mac with M1/M2/M3/M4 (macOS 11+) |
 | `oxigram-macos-intel-….dmg` | Mac with Intel (macOS 10.13 High Sierra+) |
+| `nix run github:Timon2306/oxigram` | NixOS / Nix (`x86_64-linux`, `aarch64-linux`) |
 
 The builds are not code-signed. On Windows, if SmartScreen warns, choose
 **More info → Run anyway**. On macOS, right-click Oxigram → **Open** the
@@ -119,7 +125,7 @@ Oxigram ships **without** an `api_id` / `api_hash`; you bring your own.
 3. Start Oxigram, paste them, sign in with your phone number.
 
 Where Telegram is blocked, first open **Set up proxy** on the first screen
-(the keys can only be checked by connecting): turn on **Обход блокировок
+(the keys can only be checked by connecting): turn on **Bypass blocking
 (WebSocket)**, which needs no server, or enter a SOCKS5 or HTTP proxy.
 
 The keys and the session are stored only on your computer and are sent nowhere
@@ -170,22 +176,32 @@ core/src/            the backend (no UI inside)
   proxy.rs           proxy settings and the connection check
   proxy_http.rs      HTTP CONNECT through a local SOCKS5 bridge
   proxy_ws.rs        WebSocket bypass (Telegram Web's wss addresses)
-  markup.rs          **bold** / __italic__ shortcuts to message entities
-  media.rs           what an attachment is and which thumbnail to fetch
+  markup.rs          markdown/entities: bold, italic, underline, code, quotes
+  media.rs           attachment detection, MIME/extension audio matching, thumbs
   store/             local SQLite: the session and the chat cache
+  vault.rs           Argon2id + ChaCha20-Poly1305 encryption for passcode & hidden chats
+  update.rs          GitHub release check, importance level, SHA-256 verification
   mem.rs             process memory measurement (window title)
 native/              the app: Slint window and its Rust side
-  ui/app.slint       the whole interface
+  ui/app.slint       the whole interface (Web K, Dark and Light themes)
+  ui/pattern-webk.svg  doodle wallpaper for the default Web K theme
   src/main.rs        start-up, chat list, history
-  src/pictures.rs    pictures, albums, the viewer
+  src/pictures.rs    pictures, albums, zoom/pan viewer
   src/video/         video playback per system (Media Foundation,
                      AVFoundation, GStreamer)
   src/audio.rs       voice messages and music (queue, volume, repeat)
+  src/bot_menu.rs    bot Menu button, command list and / autocomplete
+  src/export.rs      chat export (text, full, HTML viewer) with incremental updates
+  src/hidden.rs      hidden chats vault protected by a second passcode
+  src/polls.rs       poll viewer and voting modal
+  src/profile.rs     profile column, group members, shared media tabs
   src/sending.rs     sending files
   src/pinned.rs      pinned message banner
   src/picker.rs      emoji, sticker and GIF picker
-  src/…              reactions, search, folders, tray, notifications, proxy…
+  src/update.rs      update banner and installer download
+  src/…              reactions, search, folders, context_menu, links, tray, proxy…
   vendor/            Slint's software renderer with colour emoji
+flake.nix            NixOS / Nix package and devShell
 ```
 
 Up to version 0.1 Oxigram drew its window with a WebView (Tauri + Svelte); since 0.2 it is fully native.
@@ -210,7 +226,7 @@ To add a language:
 3. Add the language to `LANGUAGES` and `resolve` in `native/src/i18n.rs` and
    the plural rule to `plural_index`.
 4. `cargo test -p oxigram-native i18n` checks that every text is translated;
-   then open a pull request.
+   then open an issue with the translation file.
 
 ## Playing fair
 
