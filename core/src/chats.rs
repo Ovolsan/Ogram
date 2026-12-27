@@ -239,12 +239,33 @@ pub async fn set_muted(tg: &Telegram, peer_id: i64, muted: bool) -> Result<(), U
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendMode {
+    Normal,
+    Silent,
+    /// Unix timestamp in seconds.
+    ScheduleAt(i64),
+    WhenOnline,
+}
+
 pub async fn send_message(
     tg: &Telegram,
     peer_id: i64,
     text: &str,
     reply_to: Option<i32>,
 ) -> Result<MessageRow, UiError> {
+    send_message_with(tg, peer_id, text, reply_to, SendMode::Normal)
+        .await?
+        .ok_or_else(|| UiError::new("SEND_EMPTY", "message was scheduled"))
+}
+
+pub async fn send_message_with(
+    tg: &Telegram,
+    peer_id: i64,
+    text: &str,
+    reply_to: Option<i32>,
+    mode: SendMode,
+) -> Result<Option<MessageRow>, UiError> {
     let text = text.trim();
     if text.is_empty() {
         return Err(UiError::new("MESSAGE_EMPTY", "message is empty"));
@@ -257,11 +278,30 @@ pub async fn send_message(
     let peer = resolve_peer(&handles, peer_id).await?;
     // **bold**, __italic__, `code`… as typed in Telegram Desktop.
     let (plain, entities) = crate::markup::parse(text);
-    let message = grammers_client::message::InputMessage::new()
+    let mut message = grammers_client::message::InputMessage::new()
         .text(plain)
         .fmt_entities(entities)
         .reply_to(reply_to);
+    let scheduled = match mode {
+        SendMode::Normal => false,
+        SendMode::Silent => {
+            message = message.silent(true);
+            false
+        }
+        SendMode::ScheduleAt(ts) => {
+            let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(ts.max(0) as u64);
+            message = message.schedule_date(Some(at));
+            true
+        }
+        SendMode::WhenOnline => {
+            message = message.schedule_once_online();
+            true
+        }
+    };
     let sent = handles.client.send_message(peer, message).await?;
+    if scheduled {
+        return Ok(None);
+    }
     let mut row = message_row(&sent, peer_id);
     // The short update for a sent message carries no reply header.
     if row.reply_to_id.is_none() {
@@ -270,7 +310,7 @@ pub async fn send_message(
     with_db(&handles.db, |conn| {
         cache::save_messages(conn, std::slice::from_ref(&row))
     })?;
-    Ok(row)
+    Ok(Some(row))
 }
 
 /// Messages of a chat by ID (for the quotes of replies to messages that

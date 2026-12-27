@@ -40,6 +40,8 @@ pub(crate) enum MenuTarget {
     Viewer(i32),
     /// A folder tab (1-based index; 0 is "All Chats").
     Folder(i32),
+    /// Right-click menu on the Send button.
+    Send,
 }
 
 pub(crate) fn entry(id: &str, label: &str, icon: &str) -> MenuEntry {
@@ -168,6 +170,27 @@ pub fn wire(ui: &AppWindow) {
         }
     });
 
+    ui.on_send_menu(|x, y| {
+        let Some(ui) = crate::ui() else { return };
+        if ui.get_composer_text().trim().is_empty() || ui.get_bar_mode() == "edit" {
+            return;
+        }
+        let is_private_user = with_app(|app| {
+            app.chat
+                .and_then(|peer| app.dialog(peer))
+                .is_some_and(|d| d.kind == "user" && !d.bot)
+        })
+        .unwrap_or(false);
+        let mut items = vec![
+            entry("send-silent", &tr!("Send without sound"), MUTE),
+            entry("send-schedule", &tr!("Schedule message"), "M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"),
+        ];
+        if is_private_user {
+            items.push(entry("send-online", &tr!("Send when online"), "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0"));
+        }
+        show(items, MenuTarget::Send, x, y);
+    });
+
     ui.on_menu_pick(|id| {
         let target = with_app(|app| app.menu_target.take()).flatten();
         match target {
@@ -179,6 +202,7 @@ pub fn wire(ui: &AppWindow) {
             Some(MenuTarget::Message(message)) => messages::message_action(message, id),
             Some(MenuTarget::Viewer(message)) => crate::pictures::viewer_action(message, id.as_str()),
             Some(MenuTarget::Folder(index)) => crate::folders::menu_action(index, id.as_str()),
+            Some(MenuTarget::Send) => crate::messages::send_menu_action(id.as_str()),
             None => {}
         }
     });

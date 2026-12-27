@@ -151,8 +151,26 @@ const F_QUOTE: u8 = 32;
 /// Emits `text` as Slint `StyledText` markdown with formatting and links, or
 /// `None` when the message has no formatting/links (drawn as plain `Text`).
 pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
+    markdown_for_message(text, entities, None, true)
+}
+
+/// Checks whether a quote entity should fold after 3 lines (or is explicitly `collapsedQuote`).
+fn is_collapsible_quote(slice: &str, kind: &str) -> bool {
+    kind == "collapsedQuote" || slice.lines().count() > 3 || slice.chars().count() > 220
+}
+
+/// Like `markdown`, additionally folding long or `collapsedQuote` entities to
+/// 3 lines with a clickable `Show more` / `Show less` link (`oxi-quote:<msg_id>`).
+pub fn markdown_for_message(
+    text: &str,
+    entities: &[Entity],
+    msg_id: Option<i32>,
+    expanded: bool,
+) -> Option<String> {
     let link_spans = spans(text, entities);
     let mut style_spans: Vec<(usize, usize, u8)> = Vec::new();
+    let mut collapsed_cuts: Vec<(usize, usize, usize)> = Vec::new();
+    let mut has_toggle = false;
     for entity in entities {
         let flag = match entity.kind.as_str() {
             "bold" => F_BOLD,
@@ -164,6 +182,15 @@ pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
             _ => continue,
         };
         if let Some((start, end)) = byte_range(text, entity.offset, entity.length) {
+            if flag == F_QUOTE && msg_id.is_some() && is_collapsible_quote(&text[start..end], &entity.kind) {
+                has_toggle = true;
+                if !expanded {
+                    let preview_end = quote_preview_end(&text[start..end]) + start;
+                    if preview_end < end {
+                        collapsed_cuts.push((preview_end, end, start));
+                    }
+                }
+            }
             style_spans.push((start, end, flag));
         }
     }
@@ -171,8 +198,8 @@ pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
         return None;
     }
 
-    // Collect every byte boundary where formatting, links, quotes, or lines change.
-    let mut cuts = Vec::with_capacity(2 + (link_spans.len() + style_spans.len()) * 2);
+    // Collect every byte boundary where formatting, links, quotes, cuts, or lines change.
+    let mut cuts = Vec::with_capacity(2 + (link_spans.len() + style_spans.len() + collapsed_cuts.len()) * 2);
     cuts.push(0);
     cuts.push(text.len());
     for &(s, e, _) in &style_spans {
@@ -180,6 +207,10 @@ pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
         cuts.push(e);
     }
     for &(s, e, _, _) in &link_spans {
+        cuts.push(s);
+        cuts.push(e);
+    }
+    for &(s, e, _) in &collapsed_cuts {
         cuts.push(s);
         cuts.push(e);
     }
@@ -197,6 +228,16 @@ pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
     for pair in cuts.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         if a >= b {
+            continue;
+        }
+        if let Some(&(_, end, _)) = collapsed_cuts.iter().find(|&&(cs, ce, _)| cs <= a && b <= ce) {
+            if b == end {
+                out.push('…');
+                if let Some(id) = msg_id {
+                    out.push_str(&format!(" [▾ {}](<oxi-quote:{id}>)", tr!("Show more")));
+                }
+                line_start = false;
+            }
             continue;
         }
         let seg = &text[a..b];
@@ -280,7 +321,29 @@ pub fn markdown(text: &str, entities: &[Entity]) -> Option<String> {
         }
         line_start = false;
     }
+    if has_toggle && expanded && let Some(id) = msg_id {
+        out.push_str(&format!("\n[▴ {}](<oxi-quote:{id}>)", tr!("Show less")));
+    }
     Some(out)
+}
+
+/// Byte offset inside `slice` after at most 3 lines or 180 chars (on a char boundary).
+fn quote_preview_end(slice: &str) -> usize {
+    let mut lines = 0usize;
+    let mut chars = 0usize;
+    for (i, ch) in slice.char_indices() {
+        if ch == '\n' {
+            lines += 1;
+            if lines >= 3 {
+                return i;
+            }
+        }
+        chars += 1;
+        if chars >= 180 {
+            return i + ch.len_utf8();
+        }
+    }
+    slice.len()
 }
 
 /// Wraps `seg` in enough backticks so embedded backticks stay literal.
@@ -370,6 +433,17 @@ fn open(target: &str) {
     } else if let Some(id) = target.strip_prefix("oxi-user:") {
         if let Ok(id) = id.parse::<i64>() {
             crate::open_chat(id);
+        }
+    } else if let Some(id) = target.strip_prefix("oxi-quote:") {
+        if let Ok(id) = id.parse::<i32>() {
+            with_app(|app| {
+                if !app.expanded_quotes.remove(&id) {
+                    app.expanded_quotes.insert(id);
+                }
+                if let Some(index) = app.messages.iter().position(|m| m.id == id) {
+                    app.refresh_row(index);
+                }
+            });
         }
     } else if let Some(rest) = target.strip_prefix("oxi-poll:") {
         if let Some((peer, msg_id)) = rest.split_once(':')
@@ -502,6 +576,21 @@ mod tests {
 
         let md = markdown("hello world", &[entity("bold", 0, 8, None), entity("italic", 4, 7, None)]).unwrap();
         assert!(slint::StyledText::from_markdown(&md).is_ok(), "{md}");
+    }
+
+    #[test]
+    fn collapsible_quotes_fold_and_expand() {
+        let quote = "line 1\nline 2\nline 3\nline 4\nline 5";
+        let entities = [entity("collapsedQuote", 0, quote.len() as i32, None)];
+        let folded = markdown_for_message(quote, &entities, Some(7), false).unwrap();
+        assert!(!folded.contains("line 5"), "{folded}");
+        assert!(folded.contains("oxi-quote:7"), "{folded}");
+        assert!(slint::StyledText::from_markdown(&folded).is_ok(), "{folded}");
+
+        let expanded = markdown_for_message(quote, &entities, Some(7), true).unwrap();
+        assert!(expanded.contains("line 5"), "{expanded}");
+        assert!(expanded.contains("oxi-quote:7"), "{expanded}");
+        assert!(slint::StyledText::from_markdown(&expanded).is_ok(), "{expanded}");
     }
 
     #[test]

@@ -19,13 +19,42 @@ pub(crate) enum Compose {
     Edit(i32),
 }
 
-pub fn wire(ui: &AppWindow) {
-    ui.on_bar_cancel(cancel_compose);
-    ui.on_send_text(send_text);
-    ui.on_forward_filter(|text| {
+pub fn wire(window: &AppWindow) {
+    window.on_bar_cancel(cancel_compose);
+    window.on_send_text(send_text);
+    window.on_schedule_cancel(|| {
+        if let Some(ui) = ui() {
+            ui.set_schedule_open(false);
+        }
+    });
+    window.on_schedule_preset(|minutes| {
+        if let Some(ui) = ui() {
+            ui.set_schedule_open(false);
+        }
+        let ts = if minutes < 0 {
+            tomorrow_9am()
+        } else {
+            chrono::Utc::now().timestamp() + i64::from(minutes) * 60
+        };
+        send_with_mode(chats::SendMode::ScheduleAt(ts));
+    });
+    window.on_schedule_custom(|input| {
+        let Some(ts) = parse_schedule_time(input.as_str()) else {
+            if let Some(ui) = ui() {
+                ui.set_schedule_error(tr!("Use HH:MM or YYYY-MM-DD HH:MM").into());
+            }
+            return;
+        };
+        if let Some(ui) = ui() {
+            ui.set_schedule_open(false);
+            ui.set_schedule_error(SharedString::new());
+        }
+        send_with_mode(chats::SendMode::ScheduleAt(ts));
+    });
+    window.on_forward_filter(|text| {
         with_app(|app| app.fill_forward(&text.to_lowercase()));
     });
-    ui.on_forward_pick(forward_pick);
+    window.on_forward_pick(forward_pick);
 }
 
 pub(crate) fn message_action(id: i32, name: SharedString) {
@@ -247,7 +276,61 @@ fn forward_pick(index: i32) {
     );
 }
 
+pub(crate) fn send_menu_action(action: &str) {
+    match action {
+        "send-silent" => send_with_mode(chats::SendMode::Silent),
+        "send-online" => send_with_mode(chats::SendMode::WhenOnline),
+        "send-schedule" => {
+            if let Some(ui) = ui() {
+                ui.set_schedule_error(SharedString::new());
+                ui.set_schedule_open(true);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn tomorrow_9am() -> i64 {
+    use chrono::{Duration, Local, NaiveTime, TimeZone};
+    let tomorrow = Local::now().date_naive() + Duration::days(1);
+    let dt = tomorrow.and_time(NaiveTime::from_hms_opt(9, 0, 0).unwrap());
+    Local
+        .from_local_datetime(&dt)
+        .earliest()
+        .map_or_else(|| chrono::Utc::now().timestamp() + 12 * 3600, |d| d.timestamp())
+}
+
+/// Parses `"HH:MM"` (today if still in the future, otherwise tomorrow) or `"YYYY-MM-DD HH:MM"`.
+pub fn parse_schedule_time(input: &str) -> Option<i64> {
+    use chrono::{Duration, Local, NaiveDateTime, NaiveTime, TimeZone};
+    let trimmed = input.trim();
+    let now = Local::now();
+    if let Ok(naive) = NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%d %H:%M") {
+        let dt = Local.from_local_datetime(&naive).earliest()?;
+        return (dt.timestamp() > now.timestamp() + 15).then_some(dt.timestamp());
+    }
+    if let Ok(time) = NaiveTime::parse_from_str(trimmed, "%H:%M") {
+        let mut date = now.date_naive();
+        let mut dt = Local.from_local_datetime(&date.and_time(time)).earliest()?;
+        if dt.timestamp() <= now.timestamp() + 15 {
+            date += Duration::days(1);
+            dt = Local.from_local_datetime(&date.and_time(time)).earliest()?;
+        }
+        return Some(dt.timestamp());
+    }
+    None
+}
+
 pub(crate) fn send_text(text: SharedString) {
+    send_text_with_mode(text, chats::SendMode::Normal);
+}
+
+fn send_with_mode(mode: chats::SendMode) {
+    let Some(text) = ui().map(|u| u.get_composer_text()) else { return };
+    send_text_with_mode(text, mode);
+}
+
+fn send_text_with_mode(text: SharedString, mode: chats::SendMode) {
     let text = text.to_string();
     if text.trim().is_empty() {
         return;
@@ -295,10 +378,22 @@ pub(crate) fn send_text(text: SharedString) {
                 _ => thread,
             };
             run(
-                async move { chats::send_message(tg(), peer, &text, reply_to).await },
+                async move { chats::send_message_with(tg(), peer, &text, reply_to, mode).await },
                 move |sent| {
                     with_app(|app| match sent {
-                        Ok(row) => app.add_message(row),
+                        Ok(Some(row)) => {
+                            app.add_message(row);
+                            if mode == chats::SendMode::Silent {
+                                crate::menus::toast(tr!("Sent silently"));
+                            }
+                        }
+                        Ok(None) => {
+                            let note = match mode {
+                                chats::SendMode::WhenOnline => tr!("Will send when online"),
+                                _ => tr!("Message scheduled"),
+                            };
+                            crate::menus::toast(note);
+                        }
                         Err(err) => failed(app, &err),
                     });
                 },
@@ -403,6 +498,14 @@ pub(crate) fn to_markup(text: &str, entities: &[Entity]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_custom_schedule_time() {
+        assert!(parse_schedule_time("2099-01-01 12:30").is_some());
+        assert!(parse_schedule_time("23:59").is_some());
+        assert!(parse_schedule_time("2000-01-01 12:00").is_none());
+        assert!(parse_schedule_time("invalid").is_none());
+    }
 
     fn entity(kind: &str, offset: i32, length: i32) -> Entity {
         Entity { kind: kind.into(), offset, length, target: None }

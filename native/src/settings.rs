@@ -55,6 +55,9 @@ pub struct Settings {
     /// The light look (as in the WebView build); dark by default.
     #[serde(rename = "lightTheme")]
     pub light_theme: bool,
+    /// Telegram Web K look (graphite panels + lavender-purple accent).
+    #[serde(rename = "webkTheme")]
+    pub webk_theme: bool,
     /// "small", "normal" or "large" message text.
     #[serde(rename = "textSize")]
     pub text_size: String,
@@ -96,6 +99,7 @@ impl Default for Settings {
             mute_all: false,
             autostart: false,
             light_theme: false,
+            webk_theme: true,
             text_size: "normal".to_owned(),
             auto_update: true,
             update_checked: 0,
@@ -147,6 +151,7 @@ impl Settings {
             "muteAll" => &mut self.mute_all,
             "autostart" => &mut self.autostart,
             "lightTheme" => &mut self.light_theme,
+            "webkTheme" => &mut self.webk_theme,
             "autoUpdate" => &mut self.auto_update,
             "compactMode" => &mut self.compact_mode,
             _ => return None,
@@ -167,6 +172,7 @@ impl Settings {
             ("muteAll", tr!("Turn off all notifications"), tr!("System notifications about new messages are not shown.")),
             ("autostart", tr!("Start with the system"), tr!("Oxigram starts when you sign in to the system and waits in the tray; the window does not open.")),
             ("lightTheme", tr!("Light theme"), tr!("A light look instead of the dark one.")),
+            ("webkTheme", tr!("Telegram Web K theme"), tr!("Dark graphite look with purple accent inspired by Telegram Web K.")),
             ("autoUpdate", tr!("Check for updates automatically"), tr!("Once a day, one request to GitHub, through the proxy if one is set.")),
             ("compactMode", tr!("Compact mode"), tr!("Single-column layout: shows either the chat list or the open chat. Good for small screens and handhelds.")),
         ];
@@ -188,7 +194,7 @@ impl Settings {
 fn group(key: &str) -> &'static str {
     match key {
         "muteAll" => "notifications",
-        "gpuRender" | "autostart" | "lightTheme" | "autoUpdate" | "compactMode" => "general",
+        "gpuRender" | "autostart" | "lightTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
         _ => "data",
     }
 }
@@ -252,7 +258,7 @@ pub fn wire(window: &AppWindow) {
             "muteAll" => crate::notify::set_mute_all(on),
             "autostart" => crate::autostart::set(on),
             "prefetchChats" if on => crate::prefetch_top(),
-            "lightTheme" => {
+            "lightTheme" | "webkTheme" => {
                 if let Some(ui) = ui() {
                     apply_look(&ui);
                 }
@@ -280,12 +286,12 @@ pub fn wire(window: &AppWindow) {
     });
 }
 
-/// The message text scale of a "Text size" choice (as in the WebView build).
+/// The message text scale of a "Text size" choice (slightly more compact by default).
 fn scale(size: &str) -> f32 {
     match size {
-        "small" => 0.9,
-        "large" => 1.12,
-        _ => 1.0,
+        "small" => 0.82,
+        "large" => 1.05,
+        _ => 0.9,
     }
 }
 
@@ -300,13 +306,14 @@ fn size_label(size: &str) -> String {
 /// Puts the theme and the text size from the settings on screen.
 pub fn apply_look(ui: &AppWindow) {
     use slint::ComponentHandle;
-    let Some((light, size, ui_scale, compact)) =
-        with_app(|app| (app.settings.light_theme, app.settings.text_size.clone(), app.settings.ui_scale, app.settings.compact_mode))
+    let Some((light, webk, size, ui_scale, compact)) =
+        with_app(|app| (app.settings.light_theme, app.settings.webk_theme, app.settings.text_size.clone(), app.settings.ui_scale, app.settings.compact_mode))
     else {
         return;
     };
     let theme = ui.global::<crate::Theme>();
     theme.set_light(light);
+    theme.set_webk(webk);
     theme.set_scale(ui_scale.unwrap_or_else(|| scale(&size)));
     ui.set_text_size_label(size_label(&size).into());
     ui.set_compact_mode(compact);
@@ -320,7 +327,7 @@ fn zoom_ui(delta: f32) {
     with_app(|app| {
         let current = app.settings.ui_scale.unwrap_or_else(|| scale(&app.settings.text_size));
         let step = if delta > 0.0 { 0.05 } else { -0.05 };
-        let next = ((current + step).clamp(0.75, 1.6) * 100.0).round() / 100.0;
+        let next = ((current + step).clamp(0.6, 1.6) * 100.0).round() / 100.0;
         app.settings.ui_scale = Some(next);
         app.settings.save();
     });

@@ -169,6 +169,8 @@ struct App {
     bot_menu: bot_menu::BotMenu,
     /// Message IDs whose spoiler mask was tapped open during this chat session.
     revealed_spoilers: HashSet<i32>,
+    /// Message IDs whose long/collapsed quotes were expanded.
+    expanded_quotes: HashSet<i32>,
     /// Visited chats for Mouse 4 / Mouse 5 back/forward navigation.
     nav_history: ChatHistory,
     export_peer: Option<i64>,
@@ -358,6 +360,7 @@ fn main() {
             pinned: pinned::Pinned::default(),
             bot_menu: bot_menu::BotMenu::default(),
             revealed_spoilers: HashSet::new(),
+            expanded_quotes: HashSet::new(),
             nav_history: ChatHistory::default(),
             export_peer: None,
             dialogs_epoch: 0,
@@ -582,6 +585,7 @@ fn forget_view() {
         app.pinned = pinned::Pinned::default();
         app.bot_menu = bot_menu::BotMenu::default();
         app.revealed_spoilers.clear();
+        app.expanded_quotes.clear();
         app.nav_history = ChatHistory::default();
         app.selected.clear();
         app.compose = messages::Compose::None;
@@ -755,6 +759,7 @@ fn wire_main(ui: &AppWindow) {
             app.pinned = pinned::Pinned::default();
         app.bot_menu = bot_menu::BotMenu::default();
             app.revealed_spoilers.clear();
+        app.expanded_quotes.clear();
             if let Some(ui) = app.ui.upgrade() {
                 ui.set_select_mode(false);
             }
@@ -1053,6 +1058,7 @@ fn open_thread(channel_peer: i64, post_id: i32, discussion_peer: i64, thread_id:
         app.thumbs.clear();
         app.replies.clear();
         app.revealed_spoilers.clear();
+        app.expanded_quotes.clear();
         app.selected.clear();
         app.history_done = false;
         app.history_loading = true;
@@ -1173,6 +1179,7 @@ fn open_chat_internal(peer: i64, target: Option<i32>, record_history: bool) {
         app.thumbs.clear();
         app.replies.clear();
         app.revealed_spoilers.clear();
+        app.expanded_quotes.clear();
         app.selected.clear();
         if let Some(ui) = app.ui.upgrade() {
             ui.set_select_mode(false);
@@ -1694,8 +1701,10 @@ impl App {
         };
         let reaction_rows = self.reaction_rows(&parts);
         // Links only for a single message's text (an album caption keeps plain text).
+        let expanded = self.expanded_quotes.contains(&m.id);
         let rich = if parts.len() == 1 && (!has_spoiler || revealed) {
-            links::markdown(&text, &m.entities).and_then(|md| slint::StyledText::from_markdown(&md).ok())
+            links::markdown_for_message(&text, &m.entities, Some(m.id), expanded)
+                .and_then(|md| slint::StyledText::from_markdown(&md).ok())
         } else {
             None
         };

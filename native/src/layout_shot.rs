@@ -338,7 +338,31 @@ fn readme_shot() {
         },
     ];
     ui.set_messages(ModelRc::new(VecModel::from(msgs)));
-    window.set_size(slint::PhysicalSize::new(1180, 720));
+    window.set_size(slint::PhysicalSize::new(1280, 760));
     ui.show().unwrap();
-    save(&window, 1180, 720, &path);
+    ui.global::<crate::Theme>().set_webk(true);
+    save(&window, 1280, 760, &path);
+    if std::env::var_os("OXIGRAM_SHOT_ALL").is_some() {
+        let out_dir = std::path::PathBuf::from(std::env::var("OXIGRAM_SHOT_DIR").unwrap());
+        ui.global::<crate::Theme>().set_webk(false);
+        save(&window, 1280, 760, &out_dir.join("screenshot-dark.png"));
+        ui.global::<crate::Theme>().set_webk(true);
+        ui.set_info_title("Oxigram News".into());
+        ui.set_info_subtitle("1.2K subscribers".into());
+        ui.set_info_initial("O".into());
+        ui.set_info_color(crate::format::avatar_color(1));
+        ui.set_info_can_mute(true);
+        ui.set_info_lines(ModelRc::new(VecModel::from(vec![
+            ProfileLine { value: "@oxigram_news".into(), label: "Username".into() },
+            ProfileLine { value: "Fast native Telegram client in Rust & Slint (~15 MB RAM).".into(), label: "Bio".into() },
+        ])));
+        ui.set_info_media_tabs(ModelRc::new(VecModel::from(vec![
+            crate::SharedTab { kind: "photo".into(), label: "Photos".into(), count: 24 },
+            crate::SharedTab { kind: "file".into(), label: "Files".into(), count: 8 },
+            crate::SharedTab { kind: "link".into(), label: "Links".into(), count: 15 },
+        ])));
+        ui.set_info_media_kind("photo".into());
+        ui.set_info_open(true);
+        save(&window, 1280, 760, &out_dir.join("screenshot-webk-info.png"));
+    }
 }
