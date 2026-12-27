@@ -13,6 +13,8 @@ Rust talks MTProto directly and draws its own window. No TDLib, no Electron, no 
 
 <br><br>
 <img src="docs/screenshot-webk.png" width="880" alt="Oxigram screenshot">
+<br>
+<sub>(Demo screenshot — Oxigram has no official Telegram channel; updates are only on GitHub.)</sub>
 
 </div>
 
