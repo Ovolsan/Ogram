@@ -211,20 +211,28 @@ pub fn language_label(setting: &str) -> String {
     }
 }
 
-/// "Язык": the system's → English → Русский → Українська → the system's.
-fn cycle_language() {
-    let order = ["", "en", "ru", "uk"];
+/// "Язык": saves the chosen language code (`""` = system, or one of `i18n::LANGUAGES`).
+fn select_language(code: slint::SharedString) {
+    let valid = if crate::i18n::LANGUAGES.iter().any(|(c, _)| *c == code.as_str()) {
+        code.as_str()
+    } else {
+        ""
+    };
     let Some(setting) = with_app(|app| {
-        let at = order.iter().position(|c| *c == app.settings.language).unwrap_or(0);
-        app.settings.language = order[(at + 1) % order.len()].to_owned();
+        if app.settings.language == valid {
+            return None;
+        }
+        app.settings.language = valid.to_owned();
         app.settings.save();
-        app.settings.language.clone()
-    }) else {
+        Some(app.settings.language.clone())
+    })
+    .flatten() else {
         return;
     };
     crate::i18n::set_language(&setting);
     if let Some(ui) = ui() {
         ui.set_language_label(language_label(&setting).into());
+        ui.set_language_code(setting.into());
     }
     crate::relabel();
 }
@@ -239,8 +247,10 @@ pub fn wire(window: &AppWindow) {
             app.settings.save();
         });
     });
-    window.on_cycle_language(cycle_language);
-    window.set_language_label(language_label(&Settings::load().language).into());
+    let lang = Settings::load().language;
+    window.on_select_language(select_language);
+    window.set_language_label(language_label(&lang).into());
+    window.set_language_code(lang.into());
     apply_look(window);
     // "Экономия памяти" in the burger menu opens the settings on that page.
     window.on_open_saver(|| {

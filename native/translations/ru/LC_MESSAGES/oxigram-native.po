@@ -16,6 +16,9 @@ msgstr "Язык"
 msgid "As in the system"
 msgstr "Как в системе"
 
+msgid "Suggest a language..."
+msgstr "Предложить язык..."
+
 msgid "Saved Messages"
 msgstr "Избранное"
 
