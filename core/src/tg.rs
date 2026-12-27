@@ -28,7 +28,7 @@ const DB_FILE: &str = "oxigram.db";
 const LOCK_FILE: &str = "oxigram.lock";
 /// Thumbnails and avatars are small; a few at a time keeps scrolling smooth
 /// without tripping flood limits.
-const PARALLEL_DOWNLOADS: usize = 4;
+const PARALLEL_DOWNLOADS: usize = 8;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

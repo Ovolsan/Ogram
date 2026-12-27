@@ -385,7 +385,7 @@ fn readme_shot() {
         slint::platform::update_timers_and_animations();
         save(&window, 1280, 760, &out_dir.join("screenshot-webk-mini.png"));
         mem_mb("webk-mini");
-        ui.set_sidebar_width(310.0);
+        ui.set_sidebar_width(344.0);
         ui.global::<crate::Theme>().set_scale(1.3);
         save(&window, 1280, 760, &out_dir.join("screenshot-webk-130.png"));
         mem_mb("webk-130");

@@ -526,13 +526,13 @@ component DialogRow inherits Rectangle {
     callback clicked();
     callback context(length, length);
     callback zoom(length);
-    height: 64px;
+    height: 66px * Theme.scale;
     Rectangle {
-        x: Theme.webk ? 8px : 6px;
+        x: (Theme.webk ? 8px : 6px) * Theme.scale;
         y: 1px;
-        width: parent.width - (Theme.webk ? 16px : 12px);
+        width: parent.width - (Theme.webk ? 16px : 12px) * Theme.scale;
         height: parent.height - 2px;
-        border-radius: Theme.webk ? 14px : 10px;
+        border-radius: (Theme.webk ? 14px : 10px) * Theme.scale;
         background: root.item.active ? Theme.active : touch.has-hover ? Theme.hover : transparent;
     }
     touch := TouchArea {
@@ -558,15 +558,16 @@ component DialogRow inherits Rectangle {
 
     HorizontalLayout {
         alignment: root.mini ? center : stretch;
-        padding-left: root.mini ? 0px : 14px;
-        padding-right: root.mini ? 0px : 14px;
-        spacing: root.mini ? 0px : 12px;
+        padding-left: root.mini ? 0px : 14px * Theme.scale;
+        padding-right: root.mini ? 0px : 14px * Theme.scale;
+        spacing: root.mini ? 0px : 12px * Theme.scale;
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 48px;
-                height: 48px;
+                width: 48px * Theme.scale;
+                height: 48px * Theme.scale;
                 Avatar {
+                    size: 48px * Theme.scale;
                     initial: root.item.initial;
                     tint: root.item.color;
                     photo: root.item.photo;
@@ -575,28 +576,28 @@ component DialogRow inherits Rectangle {
                 }
 
                 if root.item.online: Rectangle {
-                    x: parent.width - 13px;
-                    y: parent.height - 13px;
-                    width: 12px;
-                    height: 12px;
-                    border-radius: 6px;
-                    border-width: 2px;
+                    x: parent.width - 13px * Theme.scale;
+                    y: parent.height - 13px * Theme.scale;
+                    width: 12px * Theme.scale;
+                    height: 12px * Theme.scale;
+                    border-radius: 6px * Theme.scale;
+                    border-width: 2px * Theme.scale;
                     border-color: root.item.active ? Theme.active : touch.has-hover ? Theme.hover : Theme.raised;
                     background: #4fce5d;
                 }
                 if root.mini && root.item.unread > 0: Rectangle {
-                    x: parent.width - 14px;
-                    y: -3px;
-                    width: max(20px, mini-badge-txt.preferred-width + 10px);
-                    height: 18px;
-                    border-radius: 9px;
+                    x: parent.width - 14px * Theme.scale;
+                    y: -3px * Theme.scale;
+                    width: max(20px * Theme.scale, mini-badge-txt.preferred-width + 10px * Theme.scale);
+                    height: 18px * Theme.scale;
+                    border-radius: 9px * Theme.scale;
                     border-width: 1.5px;
                     border-color: root.item.active ? Theme.active : Theme.raised;
                     background: root.item.muted ? Theme.dim : Theme.accent;
                     mini-badge-txt := Text {
                         text: root.item.unread > 99 ? "99+" : root.item.unread;
                         color: Theme.accent-text;
-                        font-size: 10px;
+                        font-size: 10px * Theme.scale;
                         font-weight: 600;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -608,14 +609,14 @@ component DialogRow inherits Rectangle {
         if !root.mini: VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 3px;
+            spacing: 3px * Theme.scale;
             HorizontalLayout {
-                spacing: 8px;
+                spacing: 8px * Theme.scale;
                 Text {
                     text: root.item.title;
                     color: root.item.active ? Theme.active-text : Theme.text;
                     font-weight: 600;
-                    font-size: 13.5px;
+                    font-size: 15px * Theme.scale;
                     overflow: elide;
                     horizontal-stretch: 1;
                 }
@@ -623,7 +624,7 @@ component DialogRow inherits Rectangle {
                 if root.item.muted: VerticalLayout {
                     alignment: center;
                     StrokeIcon {
-                        size: 14px;
+                        size: 14px * Theme.scale;
                         stroke-width: 2px;
                         tint: root.soft;
                         commands: "M11 5 6 9H3v6h3l5 4V5zM16 9l5 6M21 9l-5 6";
@@ -639,25 +640,25 @@ component DialogRow inherits Rectangle {
                 Text {
                     text: root.item.time;
                     color: root.soft;
-                    font-size: 11px;
+                    font-size: 12px * Theme.scale;
                     vertical-alignment: center;
                 }
             }
 
             HorizontalLayout {
-                spacing: 8px;
+                spacing: 8px * Theme.scale;
                 HorizontalLayout {
                     horizontal-stretch: 1;
                     spacing: 0;
                     if root.item.draft: Text {
                         text: @tr("Draft: ");
                         color: root.item.active ? white : Theme.danger;
-                        font-size: 13.5px;
+                        font-size: 15px * Theme.scale;
                     }
                     Text {
                         text: (root.item.you ? @tr("You: ") : "") + root.item.preview;
                         color: root.item.typing && !root.item.active ? Theme.accent : root.soft;
-                        font-size: 13.5px;
+                        font-size: 15px * Theme.scale;
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
@@ -671,7 +672,7 @@ component DialogRow inherits Rectangle {
                 if root.item.unread == 0 && root.item.pinned: VerticalLayout {
                     alignment: center;
                     Icon {
-                        size: 14px;
+                        size: 14px * Theme.scale;
                         tint: root.soft;
                         commands: "M14 3l7 7-3 1-3 3 .5 4.5L14 20l-4-4-5 5v-1.5L9.5 15l-4-4 1.5-1.5L11.5 10l3-3 .5-3z";
                     }
@@ -685,7 +686,7 @@ component ArchiveRow inherits Rectangle {
     in property <string> label;
     in property <bool> mini: false;
     callback clicked();
-    height: 64px;
+    height: 66px * Theme.scale;
     background: touch.has-hover ? Theme.hover : transparent;
     touch := TouchArea {
         clicked => {
@@ -695,18 +696,18 @@ component ArchiveRow inherits Rectangle {
 
     HorizontalLayout {
         alignment: root.mini ? center : stretch;
-        padding-left: root.mini ? 0px : 14px;
-        padding-right: root.mini ? 0px : 14px;
-        spacing: root.mini ? 0px : 12px;
+        padding-left: root.mini ? 0px : 14px * Theme.scale;
+        padding-right: root.mini ? 0px : 14px * Theme.scale;
+        spacing: root.mini ? 0px : 12px * Theme.scale;
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 48px;
-                height: 48px;
-                border-radius: 24px;
+                width: 48px * Theme.scale;
+                height: 48px * Theme.scale;
+                border-radius: 24px * Theme.scale;
                 background: Theme.input;
                 Icon {
-                    size: 22px;
+                    size: 22px * Theme.scale;
                     commands: "M4 4h16a1 1 0 0 1 1 1v3H3V5a1 1 0 0 1 1-1zm0 6h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9zm5 3v2h6v-2H9z";
                 }
             }
@@ -715,18 +716,18 @@ component ArchiveRow inherits Rectangle {
         if !root.mini: VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 3px;
+            spacing: 3px * Theme.scale;
             Text {
                 text: @tr("Archive");
                 color: Theme.text;
                 font-weight: 600;
-                font-size: 13.5px;
+                font-size: 15px * Theme.scale;
             }
 
             Text {
                 text: root.label;
                 color: Theme.dim;
-                font-size: 13.5px;
+                font-size: 15px * Theme.scale;
             }
         }
     }
@@ -737,7 +738,7 @@ component FolderTabs inherits Rectangle {
     in property <[FolderTab]> tabs;
     callback pick(int);
     callback context(int, length, length);
-    height: 40px;
+    height: 40px * Theme.scale;
     clip: true;
     function scroll(dy: length) {
         flick.content-x = max(min(0px, flick.width - flick.content-width), min(0px, flick.content-x + dy));
@@ -755,8 +756,8 @@ component FolderTabs inherits Rectangle {
             }
         }
         row := HorizontalLayout {
-            padding-left: 6px;
-            padding-right: 6px;
+            padding-left: 6px * Theme.scale;
+            padding-right: 6px * Theme.scale;
             alignment: start;
             for tab[index] in root.tabs: Rectangle {
                 width: tab-row.preferred-width;
@@ -776,13 +777,13 @@ component FolderTabs inherits Rectangle {
                     }
                 }
                 tab-row := HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 6px;
+                    padding-left: 10px * Theme.scale;
+                    padding-right: 10px * Theme.scale;
+                    spacing: 6px * Theme.scale;
                     Text {
                         text: tab.title;
                         color: tab.on ? Theme.accent : tab-touch.has-hover ? Theme.text : Theme.dim;
-                        font-size: 12.6px;
+                        font-size: 14px * Theme.scale;
                         font-weight: 600;
                         vertical-alignment: center;
                     }
@@ -790,17 +791,17 @@ component FolderTabs inherits Rectangle {
                     if tab.unread > 0: VerticalLayout {
                         alignment: center;
                         Rectangle {
-                            height: 18px;
-                            min-width: 18px;
-                            border-radius: 9px;
+                            height: 18px * Theme.scale;
+                            min-width: 18px * Theme.scale;
+                            border-radius: 9px * Theme.scale;
                             background: tab.on ? Theme.accent : Theme.dim;
                             HorizontalLayout {
-                                padding-left: 5px;
-                                padding-right: 5px;
+                                padding-left: 5px * Theme.scale;
+                                padding-right: 5px * Theme.scale;
                                 Text {
                                     text: tab.unread > 999 ? "999+" : tab.unread;
                                     color: Theme.accent-text;
-                                    font-size: 10px;
+                                    font-size: 11px * Theme.scale;
                                     font-weight: 600;
                                     vertical-alignment: center;
                                     horizontal-alignment: center;
@@ -3755,16 +3756,16 @@ export component AppWindow inherits Window {
     property <bool> info-docked: root.width >= 1161px;
     property <float> info-anim: root.info-open && root.chat-open ? 1.0 : 0.0;
     animate info-anim {
-        duration: 200ms;
+        duration: 180ms;
         easing: ease-out;
     }
 
-    // Resizable left chat sidebar (down to avatar-only mode at 76px)
-    in-out property <length> sidebar-width: Theme.webk ? 310px : 340px;
+    // Resizable left chat sidebar stored unscaled at 1.0; scales uniformly with Theme.scale.
+    in-out property <length> sidebar-width: Theme.webk ? 344px : 378px;
     in-out property <string> dialog-query;
     callback save-sidebar-width(length);
-    property <length> left-w: max(76px, min(480px, root.sidebar-width));
-    property <bool> sidebar-mini: !root.compact-mode && root.left-w < 140px;
+    property <length> left-w: max(56px, min(580px, root.sidebar-width * Theme.scale));
+    property <bool> sidebar-mini: !root.compact-mode && root.sidebar-width < 140px;
 
     // Context menus
     callback dialog-menu(int, length, length);
@@ -4364,17 +4365,17 @@ export component AppWindow inherits Window {
             clip: Theme.webk && !root.compact-mode;
             VerticalLayout {
                 HorizontalLayout {
-                    height: 52px;
+                    height: 52px * Theme.scale;
                     alignment: root.sidebar-mini ? center : stretch;
-                    padding-left: root.sidebar-mini ? 0px : 10px;
-                    padding-right: root.sidebar-mini ? 0px : 10px;
-                    spacing: root.sidebar-mini ? 0px : 8px;
+                    padding-left: root.sidebar-mini ? 0px : 10px * Theme.scale;
+                    padding-right: root.sidebar-mini ? 0px : 10px * Theme.scale;
+                    spacing: root.sidebar-mini ? 0px : 8px * Theme.scale;
                     if !root.show-archive: VerticalLayout {
                         alignment: center;
                         Rectangle {
-                            width: 36px;
-                            height: 36px;
-                            border-radius: 18px;
+                            width: 36px * Theme.scale;
+                            height: 36px * Theme.scale;
+                            border-radius: 18px * Theme.scale;
                             background: burger-touch.has-hover ? Theme.hover : transparent;
                             burger-touch := TouchArea {
                                 clicked => {
@@ -4382,6 +4383,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                             StrokeIcon {
+                                size: 20px * Theme.scale;
                                 stroke-width: 2px;
                                 commands: "M4 7h16M4 12h16M4 17h16";
                             }
@@ -4448,24 +4450,26 @@ export component AppWindow inherits Window {
                         alignment: center;
                         horizontal-stretch: 1;
                         Rectangle {
-                            height: 34px;
-                            border-radius: 17px;
+                            height: 34px * Theme.scale;
+                            border-radius: 17px * Theme.scale;
                             background: Theme.input;
                             border-width: 1px;
                             border-color: search.has-focus ? Theme.accent : transparent;
                             if search.text == "": Text {
-                                x: 14px;
+                                x: 14px * Theme.scale;
                                 height: parent.height;
                                 text: root.show-archive ? @tr("Search in archive") : @tr("Search");
                                 color: Theme.dim;
+                                font-size: 14px * Theme.scale;
                                 vertical-alignment: center;
                             }
                             search := TextInput {
-                                x: 14px;
-                                width: parent.width - 28px;
+                                x: 14px * Theme.scale;
+                                width: parent.width - 28px * Theme.scale;
                                 height: parent.height;
                                 vertical-alignment: center;
                                 single-line: true;
+                                font-size: 14px * Theme.scale;
                                 color: Theme.text;
                                 selection-background-color: #4a7bb7;
                                 init => {
@@ -4667,21 +4671,23 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            VerticalLayout {
+            chat-col := VerticalLayout {
                 visible: root.chat-open;
-                // Pinned to the left edge: with a width of its own and no x,
-                // Slint would centre it in the pane.
+                // On wide screens keep width constant and glide horizontally (zero text re-wrap stutter).
+                property <length> info-gap: Theme.webk ? 14px : 0px;
+                property <bool> wide-info: parent.width - root.info-width - self.info-gap >= min(Theme.column, parent.width);
+                property <length> info-shift: self.wide-info && root.info-docked ? (root.info-width + self.info-gap) / 2 * root.info-anim : 0px;
+                property <length> bar-inset: Theme.webk ? max(0px, (self.width - min(Theme.column, self.width)) / 2 + 16px * Theme.scale) : 0px;
                 x: 0;
-                width: parent.width - (root.info-docked ? (root.info-width + (Theme.webk ? 14px : 0px)) * root.info-anim : 0px);
+                width: !self.wide-info && root.info-open && root.info-docked ? parent.width - root.info-width - self.info-gap : parent.width;
                 Rectangle {
-                    height: Theme.webk ? 60px : 52px;
+                    height: Theme.webk ? max(60px, 52px * Theme.scale + 8px) : max(52px, 52px * Theme.scale);
                     background: Theme.webk ? transparent : Theme.raised;
-                    property <length> hdr-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        x: parent.hdr-x;
+                        x: chat-col.bar-inset - chat-col.info-shift;
                         y: 0px;
-                        width: parent.width - 2 * parent.hdr-x;
-                        height: 52px;
+                        width: parent.width - 2 * chat-col.bar-inset;
+                        height: max(52px, 52px * Theme.scale);
                         border-radius: Theme.webk ? 20px : 0px;
                         border-width: Theme.webk ? 1px : 0px;
                         border-color: #ffffff18;
@@ -4689,7 +4695,7 @@ export component AppWindow inherits Window {
                     // Three-dots menu button at the right edge of the header.
                     Rectangle {
                         x: parent.width - 46px;
-                        y: 8px;
+                        y: (parent.height - self.height) / 2;
                         width: 36px;
                         height: 36px;
                         border-radius: 18px;
@@ -4712,7 +4718,7 @@ export component AppWindow inherits Window {
                     // The magnifier next to the menu searches the chat.
                     Rectangle {
                         x: parent.width - 86px;
-                        y: 8px;
+                        y: (parent.height - self.height) / 2;
                         width: 36px;
                         height: 36px;
                         border-radius: 18px;
@@ -4763,7 +4769,7 @@ export component AppWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             Avatar {
-                                size: 36px;
+                                size: 36px * Theme.scale;
                                 initial: root.chat-initial;
                                 tint: root.chat-color;
                                 photo: root.chat-photo;
@@ -5052,11 +5058,10 @@ export component AppWindow inherits Window {
                 if root.pinned-text != "": Rectangle {
                     height: Theme.webk ? 52px : 46px;
                     background: transparent;
-                    property <length> pin-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        x: parent.pin-x;
+                        x: chat-col.bar-inset - chat-col.info-shift;
                         y: 0px;
-                        width: parent.width - 2 * parent.pin-x;
+                        width: parent.width - 2 * chat-col.bar-inset;
                         height: 46px;
                         background: pinned-touch.has-hover ? Theme.hover : Theme.raised;
                         border-radius: Theme.webk ? 16px : 0px;
@@ -5359,8 +5364,8 @@ export component AppWindow inherits Window {
                             }
                             row := HorizontalLayout {
                                 width: parent.width;
-                                padding-left: history.side;
-                                padding-right: history.side;
+                                padding-left: history.side - chat-col.info-shift;
+                                padding-right: history.side + chat-col.info-shift;
                                 padding-top: index == 0 ? 10px : 0;
                                 padding-bottom: index == root.messages.length - 1 ? 12px : 0;
                                 MessageView {
@@ -5422,7 +5427,7 @@ export component AppWindow inherits Window {
                     }
 
                     if !root.stick-bottom || root.detached: Rectangle {
-                        x: parent.width - 56px;
+                        x: parent.width - 56px - (chat-col.wide-info && root.info-docked ? (root.info-width + chat-col.info-gap) * root.info-anim : 0px);
                         y: parent.height - 52px;
                         width: 40px;
                         height: 40px;
@@ -5450,10 +5455,9 @@ export component AppWindow inherits Window {
                 if root.chat-join != "": Rectangle {
                     height: 48px;
                     background: transparent;
-                    property <length> bar-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        x: parent.bar-x;
-                        width: parent.width - 2 * parent.bar-x;
+                        x: chat-col.bar-inset - chat-col.info-shift;
+                        width: parent.width - 2 * chat-col.bar-inset;
                         height: parent.height;
                         background: join-touch.has-hover ? Theme.hover : Theme.raised;
                         border-radius: Theme.webk ? 24px : 0px;
@@ -5485,10 +5489,9 @@ export component AppWindow inherits Window {
                 if !root.chat-can-post && root.chat-join == "": Rectangle {
                     height: 48px;
                     background: transparent;
-                    property <length> bar-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
                     Rectangle {
-                        x: parent.bar-x;
-                        width: parent.width - 2 * parent.bar-x;
+                        x: chat-col.bar-inset - chat-col.info-shift;
+                        width: parent.width - 2 * chat-col.bar-inset;
                         height: parent.height;
                         background: mute-touch.has-hover ? Theme.hover : Theme.raised;
                         border-radius: Theme.webk ? 24px : 0px;
@@ -5727,9 +5730,10 @@ export component AppWindow inherits Window {
                 // Composer: Enter sends, Shift+Enter starts a new line.
                 Rectangle {
                     background: Theme.webk ? transparent : Theme.raised;
-                    // Strictly inside this pane so the floating pill never overflows at any width.
-                    property <length> pill-x: Theme.webk ? max(0px, (self.width - Theme.column) / 2) : 0px;
+                    // Strictly matched to message bubble edges and gliding smoothly with info-shift.
+                    property <length> pill-x: Theme.webk ? chat-col.bar-inset - chat-col.info-shift : 0px;
                     property <length> side: Theme.webk ? self.pill-x + 12px : max(12px, (self.width - Theme.column) / 2 + 16px);
+                    property <length> content-w: Theme.webk ? self.width - 2 * chat-col.bar-inset - 24px : self.width - 2 * self.side;
                     // Hidden, not removed: functions above reach the composer.
                     visible: root.chat-can-post;
                     height: root.chat-can-post ? bar.preferred-height + self.strip : 0;
@@ -5742,7 +5746,7 @@ export component AppWindow inherits Window {
                     if Theme.webk: Rectangle {
                         x: parent.pill-x;
                         y: 0px;
-                        width: parent.width - 2 * parent.pill-x;
+                        width: parent.width - 2 * chat-col.bar-inset;
                         height: parent.height;
                         border-radius: 28px;
                         border-width: 1px;
@@ -5755,7 +5759,7 @@ export component AppWindow inherits Window {
                     if root.bar-mode != "": Rectangle {
                         x: parent.side;
                         y: 4px;
-                        width: parent.width - 2 * parent.side;
+                        width: parent.content-w;
                         height: 42px;
                         HorizontalLayout {
                             spacing: 10px;
@@ -5813,7 +5817,7 @@ export component AppWindow inherits Window {
                     bar := HorizontalLayout {
                         x: parent.side;
                         y: parent.strip;
-                        width: parent.width - 2 * parent.side;
+                        width: parent.content-w;
                         padding-top: 8px;
                         padding-bottom: 8px;
                         spacing: 8px;
@@ -6668,7 +6672,8 @@ export component AppWindow inherits Window {
             }
             moved => {
                 if (self.pressed) {
-                    root.sidebar-width = max(76px, min(min(480px, root.width * 0.45), self.start-w + (self.absolute-position.x + self.mouse-x - self.start-x)));
+                    let next-visual = max(76px * Theme.scale, min(min(560px, root.width * 0.45), self.start-w + (self.absolute-position.x + self.mouse-x - self.start-x)));
+                    root.sidebar-width = max(76px, min(480px, next-visual / Theme.scale));
                 }
             }
         }

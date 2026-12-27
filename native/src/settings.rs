@@ -335,7 +335,7 @@ pub fn apply_look(ui: &AppWindow) {
     theme.set_scale(ui_scale.unwrap_or_else(|| scale(&size)));
     ui.set_text_size_label(size_label(&size).into());
     ui.set_compact_mode(compact);
-    let default_sidebar = if webk { 310 } else { 340 };
+    let default_sidebar = if webk { 344 } else { 378 };
     ui.set_sidebar_width(sidebar_width.unwrap_or(default_sidebar).clamp(76, 480) as f32);
 }
 
