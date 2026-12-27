@@ -394,5 +394,16 @@ fn readme_shot() {
         crate::picker::preview_emoji(&ui);
         save(&window, 1280, 760, &out_dir.join("screenshot-webk-picker.png"));
         ui.set_picker_open(false);
+        // Preview the expandable language picker list inside Settings -> General.
+        crate::i18n::set_language("ru");
+        ui.set_language_code("ru".into());
+        ui.set_language_label("Русский".into());
+        ui.set_settings_page("general".into());
+        ui.set_settings_open(true);
+        ui.set_settings_language_open(true);
+        save(&window, 1280, 760, &out_dir.join("screenshot-webk-lang.png"));
+        ui.set_settings_language_open(false);
+        ui.set_settings_open(false);
+        crate::i18n::set_language("en");
     }
 }

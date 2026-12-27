@@ -3681,6 +3681,7 @@ export component AppWindow inherits Window {
     // The interface language's label in the settings
     in property <string> language-label;
     in property <string> language-code;
+    in-out property <bool> settings-language-open;
     callback select-language(string);
     // The local passcode
     in property <bool> passcode-on;
@@ -7112,6 +7113,7 @@ export component AppWindow inherits Window {
         version: root.version;
         language-label: root.language-label;
         language-code: root.language-code;
+        language-open <=> root.settings-language-open;
         select-language(code) => {
             root.select-language(code);
         }
