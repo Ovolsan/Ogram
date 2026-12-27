@@ -12,16 +12,36 @@ use slint::{Image, Model, ModelRc, SharedString, VecModel};
 use crate::{AppWindow, PickerItem, PickerRow, format, menus, messages::Compose, run, tg, ui, with_app};
 
 const EMOJI: &[&str] = &[
-    "😀", "😂", "😊", "😍", "🥰", "😎", "🤔", "🤨", "🙃", "😅", "🥹", "😭", "😴", "😡", "👍", "👎",
-    "👋", "🙌", "👏", "🙏", "🤝", "💪", "❤️", "💙", "💚", "🔥", "✨", "🎉", "👀", "💯", "✅", "❌",
-    "⚠️", "💬", "🎵", "☕", "🍕", "🐈", "🐕", "🌈", "🌙", "🚀",
+    "😀", "😃", "😄", "😁", "😅", "😂", "🤣", "🥲",
+    "😊", "😇", "🙂", "🙃", "😉", "😍", "🥰", "😘",
+    "😋", "😛", "😜", "🤪", "🤨", "🧐", "🤓", "😎",
+    "🥳", "😏", "😒", "😞", "😔", "😟", "😕", "🙁",
+    "🥺", "😢", "😭", "😤", "😠", "😡", "🤯", "😳",
+    "🥵", "🥶", "😱", "😨", "🤔", "🤫", "🤭", "🫡",
+    "😴", "🤤", "🥱", "🥴", "🤢", "🤮", "🤧", "😷",
+    "👍", "👎", "👌", "✌️", "🤞", "🤟", "👋", "🙌",
+    "👏", "🙏", "🤝", "💪", "❤️", "🧡", "💛", "💚",
+    "💙", "💜", "🖤", "🤍", "💔", "🔥", "✨", "⭐",
+    "🎉", "🎊", "👀", "💯", "✅", "❌", "⚠️", "💬",
+    "🎵", "☕", "🍕", "🍔", "🐈", "🐕", "🌈", "🚀",
 ];
-const COLUMNS: usize = 6;
+
+fn columns_for(tab: &str) -> usize {
+    match tab {
+        "stickers" => 4,
+        "gifs" => 3,
+        _ => 8,
+    }
+}
 
 #[derive(Default)]
 struct State {
     revision: u64,
+    columns: usize,
+    tab: String,
     assets: Vec<Arc<ComposerMedia>>,
+    cached_stickers: Option<Vec<Arc<ComposerMedia>>>,
+    cached_gifs: Option<Vec<Arc<ComposerMedia>>>,
     rows: Vec<Rc<VecModel<PickerItem>>>,
 }
 
@@ -48,10 +68,9 @@ pub fn wire(window: &AppWindow) {
 pub fn reset() {
     PICKER.with(|picker| {
         let mut state = picker.borrow_mut();
-        *state = State {
-            revision: state.revision.wrapping_add(1),
-            ..Default::default()
-        };
+        state.revision = state.revision.wrapping_add(1);
+        state.assets.clear();
+        state.rows.clear();
     });
     if let Some(ui) = ui() {
         ui.set_picker_open(false);
@@ -60,10 +79,11 @@ pub fn reset() {
     }
 }
 
-fn show(assets: Vec<Arc<ComposerMedia>>, items: Vec<PickerItem>) {
+fn show(tab: &str, assets: Vec<Arc<ComposerMedia>>, items: Vec<PickerItem>) {
     let Some(ui) = ui() else { return };
+    let cols = columns_for(tab);
     let rows = items
-        .chunks(COLUMNS)
+        .chunks(cols)
         .map(|group| Rc::new(VecModel::from(group.to_vec())))
         .collect::<Vec<_>>();
     let model = rows
@@ -72,10 +92,51 @@ fn show(assets: Vec<Arc<ComposerMedia>>, items: Vec<PickerItem>) {
         .collect::<Vec<_>>();
     PICKER.with(|picker| {
         let mut state = picker.borrow_mut();
+        state.tab = tab.to_owned();
+        state.columns = cols;
         state.assets = assets;
         state.rows = rows;
     });
     ui.set_picker_rows(ModelRc::new(VecModel::from(model)));
+}
+
+fn show_assets(tab: &str, assets: Vec<Arc<ComposerMedia>>) {
+    let Some(ui) = ui() else { return };
+    let stickers = tab == "stickers";
+    let note = if assets.is_empty() {
+        if stickers { tr!("No stickers found") } else { tr!("No saved GIFs") }
+    } else {
+        String::new()
+    };
+    let items = assets
+        .iter()
+        .enumerate()
+        .map(|(index, asset)| PickerItem {
+            index: index as i32,
+            label: if stickers { asset.label.as_str().into() } else { "GIF".into() },
+            remote: true,
+            ..Default::default()
+        })
+        .collect();
+    show(tab, assets, items);
+    ui.set_picker_note(note.into());
+}
+
+#[cfg(test)]
+pub fn preview_emoji(ui: &AppWindow) {
+    ui.set_picker_tab("emoji".into());
+    ui.set_picker_open(true);
+    ui.set_picker_note(Default::default());
+    let items: Vec<PickerItem> = EMOJI
+        .iter()
+        .map(|emoji| PickerItem { label: (*emoji).into(), ..Default::default() })
+        .collect();
+    let cols = columns_for("emoji");
+    let rows = items
+        .chunks(cols)
+        .map(|group| PickerRow { items: ModelRc::new(VecModel::from(group.to_vec())) })
+        .collect::<Vec<_>>();
+    ui.set_picker_rows(ModelRc::new(VecModel::from(rows)));
 }
 
 fn load(tab: SharedString) {
@@ -93,12 +154,20 @@ fn load(tab: SharedString) {
             .iter()
             .map(|emoji| PickerItem { label: (*emoji).into(), ..Default::default() })
             .collect();
-        show(Vec::new(), items);
+        show("emoji", Vec::new(), items);
         return;
     }
-    show(Vec::new(), Vec::new());
-    ui.set_picker_note(tr!("Loading…").into());
     let stickers = tab == "stickers";
+    let cached = PICKER.with(|picker| {
+        let state = picker.borrow();
+        if stickers { state.cached_stickers.clone() } else { state.cached_gifs.clone() }
+    });
+    if let Some(assets) = cached {
+        show_assets(tab.as_str(), assets);
+        return;
+    }
+    show(tab.as_str(), Vec::new(), Vec::new());
+    ui.set_picker_note(tr!("Loading…").into());
     run(
         async move { actions::composer_media(tg(), stickers).await },
         move |result| {
@@ -108,23 +177,16 @@ fn load(tab: SharedString) {
             };
             match result {
                 Ok(assets) => {
-                    let note = if assets.is_empty() {
-                        if stickers { tr!("No stickers found") } else { tr!("No saved GIFs") }
-                    } else {
-                        String::new()
-                    };
-                    let items = assets
-                        .iter()
-                        .enumerate()
-                        .map(|(index, asset)| PickerItem {
-                            index: index as i32,
-                            label: if stickers { asset.label.as_str().into() } else { "GIF".into() },
-                            remote: true,
-                            ..Default::default()
-                        })
-                        .collect();
-                    show(assets.into_iter().map(Arc::new).collect(), items);
-                    ui.set_picker_note(note.into());
+                    let assets: Vec<Arc<ComposerMedia>> = assets.into_iter().map(Arc::new).collect();
+                    PICKER.with(|picker| {
+                        let mut state = picker.borrow_mut();
+                        if stickers {
+                            state.cached_stickers = Some(assets.clone());
+                        } else {
+                            state.cached_gifs = Some(assets.clone());
+                        }
+                    });
+                    show_assets(if stickers { "stickers" } else { "gifs" }, assets);
                 }
                 Err(err) => ui.set_picker_note(format::error(&err).into()),
             }
@@ -138,23 +200,30 @@ fn thumbnail(index: i32) {
     };
     let job = PICKER.with(|picker| {
         let state = picker.borrow();
+        let cols = state.columns.max(1);
         let asset = state.assets.get(index)?.clone();
-        let row = state.rows.get(index / COLUMNS)?;
-        let mut item = row.row_data(index % COLUMNS)?;
+        let row = state.rows.get(index / cols)?;
+        let mut item = row.row_data(index % cols)?;
         if item.requested {
             return None;
         }
         item.requested = true;
-        row.set_row_data(index % COLUMNS, item);
-        Some((asset, state.revision))
+        row.set_row_data(index % cols, item);
+        let is_gif = state.tab == "gifs";
+        Some((asset, state.revision, cols, is_gif))
     });
-    let Some((asset, revision)) = job else { return };
+    let Some((asset, revision, cols, is_gif)) = job else { return };
     run(
         async move {
             let path = actions::composer_thumbnail(tg(), &asset).await.ok()?;
             tokio::task::spawn_blocking(move || {
                 let image = crate::pictures::open_image(path).ok()?;
-                Some(image.thumbnail(84, 84).to_rgba8())
+                let sized = if is_gif {
+                    image.resize_to_fill(160, 112, image::imageops::FilterType::Triangle)
+                } else {
+                    image.thumbnail(128, 128)
+                };
+                Some(sized.to_rgba8())
             })
             .await
             .ok()
@@ -167,10 +236,10 @@ fn thumbnail(index: i32) {
                 if state.revision != revision {
                     return;
                 }
-                let Some(row) = state.rows.get(index / COLUMNS) else {
+                let Some(row) = state.rows.get(index / cols) else {
                     return;
                 };
-                let Some(mut item) = row.row_data(index % COLUMNS) else {
+                let Some(mut item) = row.row_data(index % cols) else {
                     return;
                 };
                 let pixels = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
@@ -180,7 +249,7 @@ fn thumbnail(index: i32) {
                 );
                 item.image = Image::from_rgba8(pixels);
                 item.ready = true;
-                row.set_row_data(index % COLUMNS, item);
+                row.set_row_data(index % cols, item);
             });
         },
     );

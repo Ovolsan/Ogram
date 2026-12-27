@@ -185,8 +185,8 @@ pub fn spoiler_ranges(text: &str, entities: &[Entity]) -> Vec<(usize, usize)> {
     joined
 }
 
-/// Replaces spoiler spans with `▰` while preserving UTF-16 offsets of any
-/// surrounding entities.
+/// Replaces spoiler spans with `•` while preserving UTF-16 offsets of any
+/// surrounding entities. `•` is present in Open Sans (unlike `▰` which rendered blank).
 pub fn mask_spoilers<'a>(text: &'a str, entities: &[Entity]) -> std::borrow::Cow<'a, str> {
     let ranges = spoiler_ranges(text, entities);
     if ranges.is_empty() {
@@ -209,7 +209,7 @@ pub fn mask_spoiler(out: &mut String, text: &str) {
             out.push(c);
         } else {
             for _ in 0..c.len_utf16() {
-                out.push('▰');
+                out.push('•');
             }
         }
     }
@@ -753,7 +753,7 @@ mod tests {
             Entity { kind: "bold".into(), offset: 9, length: 2, target: None },
         ];
         let masked = mask_spoilers(text, &entities);
-        assert_eq!(masked.as_ref(), "hi ▰▰▰▰▰ ok");
+        assert_eq!(masked.as_ref(), "hi ••••• ok");
         assert_eq!(masked.encode_utf16().count(), text.encode_utf16().count());
         let (s, e) = entity_byte_range(&masked, 9, 2).unwrap();
         assert_eq!(&masked[s..e], "ok");

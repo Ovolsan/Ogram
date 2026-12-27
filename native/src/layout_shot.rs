@@ -389,5 +389,10 @@ fn readme_shot() {
         ui.global::<crate::Theme>().set_scale(1.3);
         save(&window, 1280, 760, &out_dir.join("screenshot-webk-130.png"));
         mem_mb("webk-130");
+        // Preview the redesigned Web K floating emoji picker card at default scale.
+        ui.global::<crate::Theme>().set_scale(0.9);
+        crate::picker::preview_emoji(&ui);
+        save(&window, 1280, 760, &out_dir.join("screenshot-webk-picker.png"));
+        ui.set_picker_open(false);
     }
 }

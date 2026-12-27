@@ -209,6 +209,43 @@ pub fn custom_emoji(document: &tl::types::Document) -> Option<ImageSource> {
     })
 }
 
+/// Small fast preview frame for stickers and saved GIFs in the composer picker.
+/// Always prefers the lightweight thumbnail over the full document, and keeps
+/// `.jpg` for GIF/video thumbnails so decoding doesn't assume WebP.
+pub fn composer_thumb(document: &tl::types::Document) -> Option<ImageSource> {
+    let location = |thumb_size: String| -> tl::enums::InputFileLocation {
+        tl::types::InputDocumentFileLocation {
+            id: document.id,
+            access_hash: document.access_hash,
+            file_reference: document.file_reference.clone(),
+            thumb_size,
+        }
+        .into()
+    };
+    if let Some((thumb_size, width, height)) =
+        document.thumbs.as_deref().and_then(pick_thumb)
+    {
+        let ext = if document.mime_type == "image/webp" { "webp" } else { "jpg" };
+        return Some(ImageSource {
+            location: location(thumb_size),
+            dc_id: Some(document.dc_id),
+            width,
+            height,
+            ext,
+        });
+    }
+    if document.mime_type == "image/webp" {
+        return Some(ImageSource {
+            location: location(String::new()),
+            dc_id: Some(document.dc_id),
+            width: 100,
+            height: 100,
+            ext: "webp",
+        });
+    }
+    None
+}
+
 /// Downloads `source` to `path`. The file appears under its final name only
 /// once complete, so a half-written picture is never served.
 pub async fn fetch(client: &Client, source: &ImageSource, path: &Path) -> Result<(), UiError> {

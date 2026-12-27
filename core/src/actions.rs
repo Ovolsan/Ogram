@@ -491,11 +491,11 @@ pub async fn composer_media(tg: &Telegram, stickers: bool) -> Result<Vec<Compose
             tl::enums::messages::RecentStickers::Stickers(recent) => recent.stickers,
             _ => Vec::new(),
         };
-        if documents.len() < 24
+        if documents.len() < 12
             && let tl::enums::messages::AllStickers::Stickers(installed) =
                 client.invoke(&tl::functions::messages::GetAllStickers { hash: 0 }).await?
         {
-            for tl::enums::StickerSet::Set(pack) in installed.sets.into_iter().take(3) {
+            for tl::enums::StickerSet::Set(pack) in installed.sets.into_iter().take(1) {
                 let request = tl::functions::messages::GetStickerSet {
                     stickerset: tl::types::InputStickerSetId {
                         id: pack.id,
@@ -543,7 +543,7 @@ pub async fn composer_media(tg: &Telegram, stickers: bool) -> Result<Vec<Compose
 
 pub async fn composer_thumbnail(tg: &Telegram, media: &ComposerMedia) -> Result<String, UiError> {
     let handles = tg.handles().await?;
-    let source = crate::media::custom_emoji(&media.raw)
+    let source = crate::media::composer_thumb(&media.raw)
         .ok_or_else(|| UiError::new("MEDIA_EMPTY", "the picture is not available"))?;
     let path = tg.cache_dir.join("picker").join(format!("{}.{}", media.id, source.ext));
     if !path.is_file() {

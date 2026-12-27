@@ -5576,150 +5576,225 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                // Emoji, stickers & saved GIFs picker above the composer.
-                if root.chat-can-post && root.picker-open: Rectangle {
-                    height: 230px;
-                    background: Theme.raised;
-                    property <length> picker-side: max(12px, (self.width - Theme.column) / 2 + 16px);
+                // Emoji, stickers & saved GIFs floating popup (Telegram Web K style).
+                if root.chat-can-post && root.picker-open: picker-box := Rectangle {
+                    height: 368px;
+                    background: transparent;
+                    property <length> card-w: min(372px, parent.width - 2 * chat-col.bar-inset);
+                    property <length> inner-w: self.card-w - 30px;
+                    property <length> card-x: Theme.webk
+                        ? max(8px, chat-col.bar-inset - chat-col.info-shift + (parent.width - 2 * chat-col.bar-inset - self.card-w))
+                        : max(8px, (self.width - Theme.column) / 2 + (min(Theme.column, self.width) - self.card-w - 16px));
                     Rectangle {
-                        y: 0;
-                        height: 1px;
-                        background: Theme.border;
-                    }
-                    VerticalLayout {
-                        x: parent.picker-side;
-                        y: 6px;
-                        width: parent.width - 2 * parent.picker-side;
+                        x: parent.card-x;
+                        y: 4px;
+                        width: parent.card-w;
                         height: parent.height - 12px;
-                        spacing: 6px;
-                        HorizontalLayout {
-                            height: 30px;
-                            spacing: 6px;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: 8px;
-                                background: root.picker-tab == "emoji" ? Theme.active : picker-tab-emoji-touch.has-hover ? Theme.hover : transparent;
-                                picker-tab-emoji-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.picker-load("emoji");
-                                    }
-                                }
-                                Text {
-                                    text: @tr("Emoji");
-                                    color: root.picker-tab == "emoji" ? Theme.active-text : Theme.text;
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: 8px;
-                                background: root.picker-tab == "stickers" ? Theme.active : picker-tab-stickers-touch.has-hover ? Theme.hover : transparent;
-                                picker-tab-stickers-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.picker-load("stickers");
-                                    }
-                                }
-                                Text {
-                                    text: @tr("Stickers");
-                                    color: root.picker-tab == "stickers" ? Theme.active-text : Theme.text;
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: 8px;
-                                background: root.picker-tab == "gifs" ? Theme.active : picker-tab-gifs-touch.has-hover ? Theme.hover : transparent;
-                                picker-tab-gifs-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.picker-load("gifs");
-                                    }
-                                }
-                                Text {
-                                    text: @tr("GIFs");
-                                    color: root.picker-tab == "gifs" ? Theme.active-text : Theme.text;
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            Rectangle {
-                                width: 30px;
-                                border-radius: 15px;
-                                background: picker-close-touch.has-hover ? Theme.hover : transparent;
-                                picker-close-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.picker-open = false;
-                                    }
-                                }
-                                StrokeIcon {
-                                    size: 16px;
-                                    stroke-width: 2px;
-                                    commands: "M6 6l12 12M18 6L6 18";
-                                }
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: #ffffff1c;
+                        background: Theme.raised;
+                        clip: true;
+                        // Absorb wheel/clicks so they don't hit the chat behind.
+                        TouchArea {
+                            scroll-event(event) => {
+                                accept
                             }
                         }
-                        Rectangle {
-                            vertical-stretch: 1;
-                            if root.picker-note != "": Text {
-                                text: root.picker-note;
-                                color: Theme.dim;
-                                font-size: 13.5px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                        VerticalLayout {
+                            width: parent.width;
+                            height: parent.height;
+                            Rectangle {
+                                vertical-stretch: 1;
+                                if root.picker-note != "": Text {
+                                    text: root.picker-note;
+                                    color: Theme.dim;
+                                    font-size: 13.5px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                ScrollView {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    VerticalLayout {
+                                        padding: 10px;
+                                        spacing: root.picker-tab == "emoji" ? 2px : 6px;
+                                        for p-row in root.picker-rows: HorizontalLayout {
+                                            spacing: root.picker-tab == "emoji" ? 2px : 6px;
+                                            alignment: start;
+                                            for p-item in p-row.items: Rectangle {
+                                                width: root.picker-tab == "emoji"
+                                                    ? (picker-box.inner-w - 14px) / 8
+                                                    : root.picker-tab == "stickers"
+                                                        ? (picker-box.inner-w - 18px) / 4
+                                                        : (picker-box.inner-w - 12px) / 3;
+                                                height: root.picker-tab == "emoji"
+                                                    ? 40px
+                                                    : root.picker-tab == "stickers"
+                                                        ? 80px
+                                                        : 74px;
+                                                border-radius: root.picker-tab == "gifs" ? 10px : 10px;
+                                                background: p-item-touch.has-hover
+                                                    ? #ffffff14
+                                                    : (root.picker-tab == "gifs" ? Theme.input : transparent);
+                                                clip: root.picker-tab == "gifs";
+                                                p-item-touch := TouchArea {
+                                                    mouse-cursor: pointer;
+                                                    clicked => {
+                                                        if (p-item.remote) {
+                                                            root.picker-pick(p-item.index);
+                                                        } else {
+                                                            root.picker-append(composer.text, p-item.label);
+                                                        }
+                                                    }
+                                                }
+                                                if p-item.remote: Image {
+                                                    width: root.picker-tab == "gifs" ? parent.width : parent.width - 6px;
+                                                    height: root.picker-tab == "gifs" ? parent.height : parent.height - 6px;
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    image-fit: root.picker-tab == "gifs" ? cover : contain;
+                                                    source: p-item.image;
+                                                    visible: p-item.ready;
+                                                    init => {
+                                                        if (!p-item.requested) {
+                                                            root.picker-thumb(p-item.index);
+                                                        }
+                                                    }
+                                                }
+                                                if root.picker-tab == "gifs" && p-item.ready: Rectangle {
+                                                    x: 5px;
+                                                    y: 5px;
+                                                    width: 28px;
+                                                    height: 16px;
+                                                    border-radius: 5px;
+                                                    background: #00000099;
+                                                    Text {
+                                                        text: "GIF";
+                                                        color: white;
+                                                        font-size: 9.5px;
+                                                        font-weight: 700;
+                                                        horizontal-alignment: center;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                                if !p-item.ready: Text {
+                                                    text: p-item.label;
+                                                    font-size: p-item.remote ? 12px : 24px;
+                                                    color: p-item.remote ? Theme.dim : Theme.text;
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                            ScrollView {
-                                width: parent.width;
-                                height: parent.height;
-                                VerticalLayout {
-                                    spacing: 6px;
-                                    for p-row in root.picker-rows: HorizontalLayout {
-                                        spacing: 6px;
-                                        for p-item in p-row.items: Rectangle {
-                                            horizontal-stretch: 1;
-                                            height: 52px;
-                                            border-radius: 8px;
-                                            background: p-item-touch.has-hover ? Theme.hover : Theme.input;
-                                            p-item-touch := TouchArea {
-                                                mouse-cursor: pointer;
-                                                clicked => {
-                                                    if (p-item.remote) {
-                                                        root.picker-pick(p-item.index);
-                                                    } else {
-                                                        root.picker-append(composer.text, p-item.label);
-                                                    }
-                                                }
+                            // Bottom tab strip matching Telegram Web K (Emoji / Stickers / GIF / Close)
+                            Rectangle {
+                                height: 1px;
+                                background: #ffffff10;
+                            }
+                            Rectangle {
+                                height: 44px;
+                                background: Theme.raised;
+                                // Centered tab icons
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 12px;
+                                    Rectangle {
+                                        width: 44px;
+                                        height: 32px;
+                                        y: 6px;
+                                        border-radius: 16px;
+                                        background: root.picker-tab == "emoji" ? #8774e12e : picker-tab-emoji-touch.has-hover ? Theme.hover : transparent;
+                                        picker-tab-emoji-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.picker-load("emoji");
                                             }
-                                            if p-item.remote: Image {
-                                                width: 44px;
-                                                height: 44px;
-                                                image-fit: contain;
-                                                source: p-item.image;
-                                                visible: p-item.ready;
-                                                init => {
-                                                    if (!p-item.requested) {
-                                                        root.picker-thumb(p-item.index);
-                                                    }
-                                                }
+                                        }
+                                        StrokeIcon {
+                                            x: 11px;
+                                            y: 5px;
+                                            size: 22px;
+                                            stroke-width: 1.8px;
+                                            tint: root.picker-tab == "emoji" ? Theme.accent : Theme.dim;
+                                            commands: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01";
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 44px;
+                                        height: 32px;
+                                        y: 6px;
+                                        border-radius: 16px;
+                                        background: root.picker-tab == "stickers" ? #8774e12e : picker-tab-stickers-touch.has-hover ? Theme.hover : transparent;
+                                        picker-tab-stickers-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.picker-load("stickers");
                                             }
-                                            if !p-item.ready: Text {
-                                                text: p-item.label;
-                                                font-size: p-item.remote ? 13px : 24px;
-                                                color: Theme.text;
+                                        }
+                                        StrokeIcon {
+                                            x: 11px;
+                                            y: 5px;
+                                            size: 22px;
+                                            stroke-width: 1.8px;
+                                            tint: root.picker-tab == "stickers" ? Theme.accent : Theme.dim;
+                                            commands: "M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7l9-9V5a2 2 0 0 0-2-2h-3.5M12 21v-7a2 2 0 0 1 2-2h7";
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 48px;
+                                        height: 32px;
+                                        y: 6px;
+                                        border-radius: 16px;
+                                        background: root.picker-tab == "gifs" ? #8774e12e : picker-tab-gifs-touch.has-hover ? Theme.hover : transparent;
+                                        picker-tab-gifs-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.picker-load("gifs");
+                                            }
+                                        }
+                                        Rectangle {
+                                            x: 9px;
+                                            y: 7px;
+                                            width: 30px;
+                                            height: 18px;
+                                            border-radius: 5px;
+                                            border-width: 1.6px;
+                                            border-color: root.picker-tab == "gifs" ? Theme.accent : Theme.dim;
+                                            Text {
+                                                text: "GIF";
+                                                color: root.picker-tab == "gifs" ? Theme.accent : Theme.dim;
+                                                font-size: 9.5px;
+                                                font-weight: 700;
                                                 horizontal-alignment: center;
                                                 vertical-alignment: center;
                                             }
                                         }
+                                    }
+                                }
+                                Rectangle {
+                                    x: parent.width - 42px;
+                                    y: 7px;
+                                    width: 30px;
+                                    height: 30px;
+                                    border-radius: 15px;
+                                    background: picker-close-touch.has-hover ? Theme.hover : transparent;
+                                    picker-close-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.picker-open = false;
+                                        }
+                                    }
+                                    StrokeIcon {
+                                        x: 7px;
+                                        y: 7px;
+                                        size: 16px;
+                                        stroke-width: 2px;
+                                        tint: Theme.dim;
+                                        commands: "M6 6l12 12M18 6L6 18";
                                     }
                                 }
                             }
