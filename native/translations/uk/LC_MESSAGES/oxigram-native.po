@@ -1,6 +1,6 @@
 # Ukrainian translation of Oxigram.
 # To translate Oxigram: copy this file to translations/<lang>/LC_MESSAGES/,
-# translate each msgstr, set Language and Plural-Forms, open a pull request.
+# translate each msgstr, set Language and Plural-Forms, and open an issue.
 msgid ""
 msgstr ""
 "Project-Id-Version: oxigram-native\n"
