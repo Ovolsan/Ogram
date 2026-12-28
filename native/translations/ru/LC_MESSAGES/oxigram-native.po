@@ -2215,6 +2215,9 @@ msgstr "Выберите папку…"
 msgid "Fetching messages… ({})"
 msgstr "Загрузка сообщений… ({})"
 
+msgid "Waiting for Telegram ({}s)… ({})"
+msgstr "Ожидание Telegram ({} сек)… ({})"
+
 msgid "Downloading media {} / {}…"
 msgstr "Скачивание медиа {} / {}…"
 
