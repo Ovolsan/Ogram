@@ -20,7 +20,7 @@ use tokio_rustls::rustls::pki_types::ServerName;
 use crate::error::UiError;
 use crate::proxy::ProxyConfig;
 
-const LATEST: &str = "https://api.github.com/repos/Timon2306/oxigram/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/Ovolsan/oxigram-best/releases/latest";
 const SUMS: &str = "SHA256SUMS.txt";
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// GitHub sends assets through one or two redirects.

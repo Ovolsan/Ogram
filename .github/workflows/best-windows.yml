@@ -1,0 +1,67 @@
+name: Best Windows build
+
+# Manual only. Builds the Windows x64 installer and portable archive of the
+# Best messages edition and keeps them as workflow artifacts (no release).
+# Only the built-in GITHUB_TOKEN is used; no secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: best-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          key: best-x86_64-pc-windows-msvc
+
+      - name: Install cargo-packager
+        run: cargo install cargo-packager --locked
+
+      - name: Tests
+        run: cargo test --release --locked -p oxigram-native --target x86_64-pc-windows-msvc
+
+      - name: Build
+        run: cargo build --release --locked -p oxigram-native --target x86_64-pc-windows-msvc
+
+      - name: Package
+        working-directory: native
+        shell: bash
+        run: cargo packager --release --target x86_64-pc-windows-msvc --formats nsis
+
+      - name: Collect
+        shell: bash
+        run: |
+          shopt -s nullglob
+          mkdir -p out portable
+          for f in target/packager/*.exe; do cp "$f" "out/oxigram-best-windows-x64-$(basename "$f")"; done
+          cp target/x86_64-pc-windows-msvc/release/oxigram-native.exe portable/Oxigram.exe
+          printf 'Oxigram keeps its data in this folder.\n' > portable/portable
+          cp README.best.ru.md portable/README.ru.md
+          cp LICENSE portable/ 2>/dev/null || true
+          (cd portable && 7z a ../out/oxigram-best-windows-x64-portable.zip . > /dev/null)
+          cp README.best.ru.md out/README.ru.md
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: oxigram-best-windows-x64
+          path: out/*
+          if-no-files-found: error
