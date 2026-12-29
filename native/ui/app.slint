@@ -240,6 +240,8 @@ export struct MessageItem {
     // Shown above the first message of a run in groups
     sender: string,
     sender-color: color,
+    // Best messages: a click on the sender's name opens their chat ("oxi-user:<id>").
+    sender-link: string,
     // Incoming messages in groups: 28px avatar column and avatar on the tail row
     sender-slot: bool,
     show-sender-avatar: bool,
@@ -1664,11 +1666,12 @@ component MessageView inherits VerticalLayout {
             // Stickers and round videos have no bubble at all.
             property <bool> bare: root.m.sticker || root.m.round;
             property <length> mpad: self.bare ? 0 : root.m.media-only ? 3px : 4px;
-            // Channel posts all take the full width, pictures scaled to it.
+            // Wide bubbles (Best messages, channel posts) take the full
+            // width; their pictures are sized by Rust and keep the left edge.
             property <bool> wide: root.m.wide && !self.bare;
             // Otherwise a bubble with pictures is exactly as wide as the
             // pictures; a narrow window scales them down.
-            property <length> mw: self.wide ? root.max-bubble - 2 * self.mpad : min(root.m.media-w, root.max-bubble - 2 * self.mpad);
+            property <length> mw: min(root.m.media-w, root.max-bubble - 2 * self.mpad);
             property <float> k: self.has-media ? self.mw / root.m.media-w : 1;
             property <length> pad-x: self.has-media ? self.mpad + 7px * Theme.scale : 11px * Theme.scale;
             property <length> mh: root.m.media-h * self.k;
@@ -1676,12 +1679,12 @@ component MessageView inherits VerticalLayout {
             // inside a nested layout got a wrong height and spilled out.
             property <length> media-top: root.m.sender != "" ? 6px + sender.preferred-height + 4px : self.mpad;
             // Room for text inside the widest bubble.
-            property <length> max-text: (self.has-media ? self.mw + 2 * self.mpad : root.max-bubble) - 2 * self.pad-x;
+            property <length> max-text: (self.has-media && !self.wide ? self.mw + 2 * self.mpad : root.max-bubble) - 2 * self.pad-x;
             property <length> meta-w: meta-probe.preferred-width + 10px * Theme.scale;
             // A short single line keeps the time on the same line, as Telegram does.
             property <bool> inline: !root.m.multiline && root.m.text != "" && measure.preferred-width + self.meta-w <= self.max-text;
             property <length> content: max(self.inline ? measure.preferred-width + self.meta-w : min(measure.preferred-width, self.max-text), meta-probe.preferred-width, sender.preferred-width, kind.preferred-width, react-probe.preferred-width, root.m.track > 0 ? 230px * Theme.scale : 0px, root.m.files.length > 0 ? 260px * Theme.scale : 0px, root.m.buttons.length > 0 ? 240px * Theme.scale : 0px, root.m.reply ? min(260px * Theme.scale, max(reply-who-probe.preferred-width, reply-text-probe.preferred-width) + 14px * Theme.scale) : 0px);
-            width: self.has-media ? self.mw + 2 * self.mpad : self.wide ? root.max-bubble : min(root.max-bubble, self.content + 2 * self.pad-x + 1px);
+            width: self.wide ? root.max-bubble : self.has-media ? self.mw + 2 * self.mpad : min(root.max-bubble, self.content + 2 * self.pad-x + 1px);
             background: self.bare ? transparent : root.m.outgoing ? Theme.bubble-out : Theme.bubble-in;
             border-top-left-radius: 18px;
             border-top-right-radius: 18px;
@@ -1783,12 +1786,23 @@ component MessageView inherits VerticalLayout {
             if bubble.has-media && root.m.sender != "": Text {
                 x: bubble.pad-x;
                 y: 6px;
-                width: parent.width - 2 * bubble.pad-x;
+                width: min(parent.width - 2 * bubble.pad-x, self.preferred-width);
                 text: root.m.sender;
                 color: root.m.sender-color;
                 font-size: 13px * Theme.scale;
                 font-weight: 600;
                 overflow: elide;
+                // Best messages: the name opens the sender's chat.
+                if root.m.sender-link != "": TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (root.select-mode) {
+                            root.pick(root.m.id);
+                        } else {
+                            root.open-link(root.m.sender-link);
+                        }
+                    }
+                }
             }
             if bubble.has-media: MediaBox {
                 x: bubble.mpad;
@@ -2180,7 +2194,7 @@ component MessageView inherits VerticalLayout {
 
             // Pictures without a caption: the time sits on the picture.
             if root.m.media-only: Rectangle {
-                x: parent.width - bubble.mpad - self.width - 6px;
+                x: bubble.mpad + bubble.mw - self.width - 6px;
                 y: parent.height - bubble.mpad - self.height - 6px;
                 width: on-pic.preferred-width + 14px;
                 height: 20px;
@@ -3026,6 +3040,63 @@ component SettingsCard inherits Rectangle {
     }
 }
 
+// Best messages: a 20..=100 % slider in 5 % steps, for mouse, finger and pen.
+component BmSlider inherits Rectangle {
+    in property <int> value: 100;
+    in property <int> minimum: 20;
+    in property <int> maximum: 100;
+    in property <int> step: 5;
+    callback changed-value(float);
+    property <float> span: root.maximum - root.minimum;
+    property <length> knob: 18px;
+    property <length> track-w: root.width - root.knob;
+    property <float> shown: max(root.minimum, min(root.maximum, root.value));
+    height: 36px;
+    // The track
+    Rectangle {
+        x: root.knob / 2;
+        y: (parent.height - 4px) / 2;
+        width: root.track-w;
+        height: 4px;
+        background: Theme.input;
+    }
+    Rectangle {
+        x: root.knob / 2;
+        y: (parent.height - 4px) / 2;
+        width: root.track-w * (root.shown - root.minimum) / root.span;
+        height: 4px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        x: root.track-w * (root.shown - root.minimum) / root.span;
+        y: (parent.height - root.knob) / 2;
+        width: root.knob;
+        height: root.knob;
+        background: touch.pressed || touch.has-hover ? Theme.text : Theme.accent;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        function pick(x: length) {
+            let raw = root.minimum + max(0, min(1, (x - root.knob / 2) / root.track-w)) * root.span;
+            root.changed-value(round(raw / root.step) * root.step);
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.pick(self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                self.pick(self.mouse-x);
+            }
+        }
+        scroll-event(event) => {
+            root.changed-value(root.value + (event.delta-y > 0 ? root.step : -root.step));
+            accept
+        }
+    }
+}
+
 component SettingsPanel inherits Rectangle {
     in-out property <string> page: "main";
     // "Язык": the current choice
@@ -3078,6 +3149,9 @@ component SettingsPanel inherits Rectangle {
     callback zoom-ui(length);
     callback close();
     callback toggle(string);
+    // Best messages
+    in property <int> bm-media-percent: 100;
+    callback set-bm-media-percent(float);
     callback clear-cache();
     callback sign-out();
     callback open-proxy();
@@ -3129,7 +3203,7 @@ component SettingsPanel inherits Rectangle {
             }
 
             Text {
-                text: root.page == "notifications" ? @tr("Notifications") : root.page == "data" ? @tr("Data and Storage") : root.page == "general" ? @tr("General") : root.page == "about" ? @tr("About") : root.page == "passcode" ? @tr("Passcode") : @tr("Settings");
+                text: root.page == "best" ? @tr("Best messages") : root.page == "notifications" ? @tr("Notifications") : root.page == "data" ? @tr("Data and Storage") : root.page == "general" ? @tr("General") : root.page == "about" ? @tr("About") : root.page == "passcode" ? @tr("Passcode") : @tr("Settings");
                 color: Theme.text;
                 font-size: 18px;
                 font-weight: 600;
@@ -3226,6 +3300,16 @@ component SettingsPanel inherits Rectangle {
                     icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3";
                     clicked => {
                         root.page = "data";
+                    }
+                }
+
+                SettingsRow {
+                    label: @tr("Best messages");
+                    value: root.bm-media-percent + " %";
+                    tint: #5aa9ff;
+                    icon: "M4 5h16v10H9l-5 4zM8 9h8M8 12h5";
+                    clicked => {
+                        root.page = "best";
                     }
                 }
 
@@ -3496,7 +3580,40 @@ component SettingsPanel inherits Rectangle {
             }
 
             // ---- Toggle pages: the options of this group
-            if root.page == "notifications" || root.page == "data" || root.page == "general": SettingsCard {
+            if root.page == "best": SettingsCard {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        Text {
+                            text: @tr("Media size");
+                            color: Theme.text;
+                            font-size: 15px;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: root.bm-media-percent + " %";
+                            color: Theme.accent;
+                            font-size: 15px;
+                            font-weight: 600;
+                        }
+                    }
+                    BmSlider {
+                        value: root.bm-media-percent;
+                        changed-value(v) => {
+                            root.set-bm-media-percent(v);
+                        }
+                    }
+                    Text {
+                        text: @tr("The widest a single photo, video or GIF may be, or each album tile when they fill the free space. Captions stay wide.");
+                        color: Theme.dim;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if root.page == "notifications" || root.page == "data" || root.page == "general" || root.page == "best": SettingsCard {
                 for option in root.options: ToggleRow {
                     visible: option.group == root.page;
                     height: option.group == root.page ? self.preferred-height : 0;
@@ -4049,6 +4166,10 @@ export component AppWindow inherits Window {
 
     // Memory saver
     in property <[SaverOption]> saver-options;
+    // Best messages: whole-width bubbles and the media size (20..=100 %).
+    in-out property <bool> bm-wide: true;
+    in-out property <int> bm-media-percent: 100;
+    callback set-bm-media-percent(float);
     in-out property <bool> saver-open;
     callback open-saver();
     callback saver-toggle(string);
@@ -5538,14 +5659,19 @@ export component AppWindow inherits Window {
                         }
                         // On a wide window the conversation stays a readable
                         // column in the middle, scaling proportionally with zoom.
-                        property <length> column-width: min(Theme.column, self.visible-width);
+                        // Best messages: wide bubbles use the whole chat width.
+                        property <length> column-width: root.bm-wide ? self.visible-width : min(Theme.column, self.visible-width);
                         // The widest bubble; Rust wraps reaction chips to it.
                         property <length> bubble-max: min(520px * Theme.scale, (self.column-width - 32px * Theme.scale) * 0.74);
+                        // A wide bubble: the column minus the side padding and the tail.
+                        property <length> bubble-full: max(self.bubble-max, self.column-width - 32px * Theme.scale - 10px);
+                        // What a wide bubble may take; Rust sizes reactions and pictures to it.
+                        property <length> bubble-wide: root.bm-wide ? self.bubble-full : self.bubble-max;
                         init => {
-                            root.reaction-width(self.bubble-max);
+                            root.reaction-width(self.bubble-wide);
                         }
-                        changed bubble-max => {
-                            root.reaction-width(self.bubble-max);
+                        changed bubble-wide => {
+                            root.reaction-width(self.bubble-wide);
                         }
                         property <length> side: (self.visible-width - self.column-width) / 2 + 16px * Theme.scale;
                         for m[index] in root.messages: rowbox := Rectangle {
@@ -5595,7 +5721,7 @@ export component AppWindow inherits Window {
                                 padding-bottom: index == root.messages.length - 1 ? 12px : 0;
                                 MessageView {
                                     m: m;
-                                    max-bubble: history.bubble-max;
+                                    max-bubble: m.wide ? history.bubble-wide - (m.sender-slot ? 36px : 0px) : history.bubble-max;
                                     context(x, y) => {
                                         root.message-menu(m.id, x, y);
                                     }
@@ -7240,6 +7366,10 @@ export component AppWindow inherits Window {
         photo: root.me-photo;
         has-photo: root.me-has-photo;
         options: root.saver-options;
+        bm-media-percent: root.bm-media-percent;
+        set-bm-media-percent(v) => {
+            root.set-bm-media-percent(v);
+        }
         cache-text: root.cache-text;
         version: root.version;
         language-label: root.language-label;

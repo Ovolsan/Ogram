@@ -87,6 +87,32 @@ pub struct Settings {
     /// User-dragged chat sidebar width in logical pixels (76..=480).
     #[serde(rename = "sidebarWidth")]
     pub sidebar_width: Option<i32>,
+    /// Best messages: bubbles take the whole width of the chat.
+    #[serde(rename = "bmWide")]
+    pub bm_wide: bool,
+    /// Best messages: no avatar column in groups and private chats.
+    #[serde(rename = "bmHideAvatarsChats")]
+    pub bm_hide_avatars_chats: bool,
+    /// Best messages: no avatars of channels (posts sent as a channel, comments).
+    #[serde(rename = "bmHideAvatarsChannels")]
+    pub bm_hide_avatars_channels: bool,
+    /// Best messages: the sender's name above incoming photos, videos and albums.
+    #[serde(rename = "bmSenderOnMedia")]
+    pub bm_sender_on_media: bool,
+    /// Best messages: album tiles fill the free width of the bubble.
+    #[serde(rename = "bmFillAlbum")]
+    pub bm_fill_album: bool,
+    /// Best messages: media size in percent (20..=100, step 5).
+    #[serde(rename = "bmMediaPercent")]
+    pub bm_media_percent: u32,
+}
+
+/// Media size in percent, snapped to 5 % steps inside 20..=100.
+pub fn normalize_percent(value: f32) -> u32 {
+    if !value.is_finite() {
+        return 100;
+    }
+    (((value / 5.0).round() * 5.0) as i64).clamp(20, 100) as u32
 }
 
 impl Default for Settings {
@@ -113,6 +139,12 @@ impl Default for Settings {
             ui_scale: None,
             compact_mode: false,
             sidebar_width: None,
+            bm_wide: true,
+            bm_hide_avatars_chats: false,
+            bm_hide_avatars_channels: false,
+            bm_sender_on_media: true,
+            bm_fill_album: true,
+            bm_media_percent: 100,
         }
     }
 }
@@ -158,6 +190,11 @@ impl Settings {
             "webkTheme" => &mut self.webk_theme,
             "autoUpdate" => &mut self.auto_update,
             "compactMode" => &mut self.compact_mode,
+            "bmWide" => &mut self.bm_wide,
+            "bmHideAvatarsChats" => &mut self.bm_hide_avatars_chats,
+            "bmHideAvatarsChannels" => &mut self.bm_hide_avatars_channels,
+            "bmSenderOnMedia" => &mut self.bm_sender_on_media,
+            "bmFillAlbum" => &mut self.bm_fill_album,
             _ => return None,
         })
     }
@@ -179,6 +216,11 @@ impl Settings {
             ("webkTheme", tr!("Telegram Web K theme"), tr!("Dark graphite look with purple accent inspired by Telegram Web K.")),
             ("autoUpdate", tr!("Check for updates automatically"), tr!("Once a day, one request to GitHub, through the proxy if one is set.")),
             ("compactMode", tr!("Compact mode"), tr!("Single-column layout: shows either the chat list or the open chat. Good for small screens and handhelds.")),
+            ("bmWide", tr!("Wide messages"), tr!("Bubbles take the whole width of the chat; text, photos, videos and albums share the same side edges.")),
+            ("bmHideAvatarsChats", tr!("Hide avatars in chats"), tr!("No avatar column next to messages in groups.")),
+            ("bmHideAvatarsChannels", tr!("Hide avatars in channels"), tr!("No avatars of channels next to posts sent on behalf of a channel and in comments.")),
+            ("bmSenderOnMedia", tr!("Sender name above media"), tr!("A clickable name above incoming photos, videos, GIFs and albums in groups, private chats and bots.")),
+            ("bmFillAlbum", tr!("Fill free space with album tiles"), tr!("Smaller album tiles are placed side by side; the media size limits each tile, not the whole grid. At 100 % the usual grid is used.")),
         ];
         rows.into_iter()
             .map(|(key, title, note)| SaverOption {
@@ -199,6 +241,7 @@ fn group(key: &str) -> &'static str {
     match key {
         "muteAll" => "notifications",
         "gpuRender" | "autostart" | "lightTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
+        "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => "best",
         _ => "data",
     }
 }
@@ -261,6 +304,22 @@ pub fn wire(window: &AppWindow) {
             ui.set_settings_open(true);
         }
     });
+    // Best messages: the media size slider (20..=100 %, step 5).
+    window.on_set_bm_media_percent(|value| {
+        let percent = normalize_percent(value);
+        let changed = with_app(|app| {
+            let changed = app.settings.bm_media_percent != percent;
+            app.settings.bm_media_percent = percent;
+            changed
+        })
+        .unwrap_or(false);
+        if let Some(ui) = ui() {
+            ui.set_bm_media_percent(percent as i32);
+        }
+        if changed {
+            crate::pictures::schedule_best();
+        }
+    });
     window.on_saver_toggle(|key| {
         let Some(Some(on)) = with_app(|app| {
             let flag = app.settings.flag(&key)?;
@@ -302,6 +361,13 @@ pub fn wire(window: &AppWindow) {
             "autoloadImages" | "loadStickers" => {
                 with_app(|app| app.refresh_all_rows());
             }
+            // Best messages: geometry of every bubble changes.
+            "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => {
+                if let Some(ui) = ui() {
+                    apply_look(&ui);
+                }
+                crate::pictures::apply_best();
+            }
             _ => {}
         }
     });
@@ -327,7 +393,7 @@ fn size_label(size: &str) -> String {
 /// Puts the theme and the text size from the settings on screen.
 pub fn apply_look(ui: &AppWindow) {
     use slint::ComponentHandle;
-    let Some((light, webk, size, ui_scale, compact, sidebar_width)) = with_app(|app| {
+    let Some((light, webk, size, ui_scale, compact, sidebar_width, bm_wide, bm_percent)) = with_app(|app| {
         (
             app.settings.light_theme,
             app.settings.webk_theme,
@@ -335,6 +401,8 @@ pub fn apply_look(ui: &AppWindow) {
             app.settings.ui_scale,
             app.settings.compact_mode,
             app.settings.sidebar_width,
+            app.settings.bm_wide,
+            app.settings.bm_media_percent,
         )
     }) else {
         return;
@@ -345,6 +413,8 @@ pub fn apply_look(ui: &AppWindow) {
     theme.set_scale(ui_scale.unwrap_or_else(|| scale(&size)));
     ui.set_text_size_label(size_label(&size).into());
     ui.set_compact_mode(compact);
+    ui.set_bm_wide(bm_wide);
+    ui.set_bm_media_percent(normalize_percent(bm_percent as f32) as i32);
     let default_sidebar = if webk { 344 } else { 378 };
     ui.set_sidebar_width(sidebar_width.unwrap_or(default_sidebar).clamp(76, 480) as f32);
 }

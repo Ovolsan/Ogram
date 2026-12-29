@@ -469,3 +469,115 @@ fn readme_shot() {
         ui.invoke_set_composer("".into());
     }
 }
+
+/// Best messages: wide bubbles, small media with wide captions, a filled
+/// album. `OXIGRAM_SHOT_DIR=dir cargo test -p oxigram-native best_shot -- --ignored`
+#[test]
+#[ignore]
+fn best_shot() {
+    use crate::pictures::{Geom, layout};
+    use oxigram_core::store::chats::MessageRow;
+    let Ok(dir) = std::env::var("OXIGRAM_SHOT_DIR") else { return };
+    let dir = std::path::PathBuf::from(dir);
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen(window.clone()))).unwrap();
+    crate::i18n::set_language("ru");
+    let ui = AppWindow::new().unwrap();
+    ui.set_stage("ready".into());
+    ui.set_chat_open(true);
+    ui.set_chat_title("Кот и друзья".into());
+    let (width, height) = (1200u32, 860u32);
+    window.set_size(slint::PhysicalSize::new(width, height));
+    let solid = |r: u8, g: u8, b: u8, w: u32, h: u32| {
+        let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w.max(1), h.max(1));
+        for p in buffer.make_mut_slice() {
+            *p = slint::Rgba8Pixel { r, g, b, a: 255 };
+        }
+        slint::Image::from_rgba8(buffer)
+    };
+    let picture = |id: i32, w: i32, h: i32| crate::pictures::tests::row(id, "photo", w, h);
+    let colors = [(46, 99, 140), (80, 90, 150), (120, 70, 180), (46, 99, 140)];
+    for (percent, fill, name) in [(20u32, true, "best-20"), (40, true, "best-40"), (100, true, "best-100"), (20, false, "best-20-grid")] {
+        ui.set_bm_wide(true);
+        ui.set_bm_media_percent(percent as i32);
+        // The widest bubble as the chat column reports it.
+        let inner = width as f32 - 340.0 - 32.0 * 0.9 - 10.0 - 36.0 - 8.0;
+        let geom = Geom { wide: true, inner, percent, fill };
+        let cells = |l: &crate::pictures::Layout| -> ModelRc<crate::MediaCell> {
+            ModelRc::new(VecModel::from(
+                l.cells
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let (r, g, b) = colors[i % colors.len()];
+                        crate::MediaCell {
+                            id: c.id,
+                            x: c.x,
+                            y: c.y,
+                            w: c.w,
+                            h: c.h,
+                            image: solid(r, g, b, c.w as u32, c.h as u32),
+                            state: 2,
+                            ..Default::default()
+                        }
+                    })
+                    .collect::<Vec<_>>(),
+            ))
+        };
+        let single = picture(10, 800, 600);
+        let one = layout(&[&single], &geom).unwrap();
+        let album_rows: Vec<MessageRow> = (20..24).map(|i| picture(i, 800, 600)).collect();
+        let album_refs: Vec<&MessageRow> = album_rows.iter().collect();
+        let album = layout(&album_refs, &geom).unwrap();
+        let base = |id: i32| crate::MessageItem {
+            id,
+            time: "10:46".into(),
+            wide: true,
+            tail: true,
+            sender_slot: true,
+            show_sender_avatar: true,
+            sender_initial: "К".into(),
+            sender_color: slint::Color::from_rgb_u8(0x5a, 0xa9, 0xff),
+            sender_avatar_color: slint::Color::from_rgb_u8(0x2e, 0x63, 0x8c),
+            ..Default::default()
+        };
+        let messages = vec![
+            crate::MessageItem {
+                text: "Короткое сообщение тоже на всю ширину".into(),
+                sender: "Кот".into(),
+                ..base(1)
+            },
+            crate::MessageItem {
+                text: "Фото с широкой подписью".into(),
+                sender: "Кот".into(),
+                sender_link: "oxi-user:7".into(),
+                cells: cells(&one),
+                media_w: one.w,
+                media_h: one.h,
+                ..base(2)
+            },
+            crate::MessageItem {
+                text: "Альбом с широкой подписью: кот, лиса, панда и кролик.".into(),
+                sender: "Кот".into(),
+                sender_link: "oxi-user:7".into(),
+                cells: cells(&album),
+                media_w: album.w,
+                media_h: album.h,
+                ..base(3)
+            },
+            crate::MessageItem {
+                text: "Подпись остаётся на всю ширину, даже когда плитки уменьшены.".into(),
+                outgoing: true,
+                ticks: 2,
+                sender_slot: false,
+                show_sender_avatar: false,
+                reply: true,
+                reply_who: "Кот".into(),
+                reply_text: "Альбом с широкой подписью".into(),
+                ..base(4)
+            },
+        ];
+        ui.set_messages(ModelRc::new(VecModel::from(messages)));
+        save(&window, width, height, &dir.join(format!("{name}.png")));
+    }
+}

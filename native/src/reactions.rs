@@ -156,6 +156,11 @@ pub fn wire(window: &AppWindow) {
                 return;
             }
             app.reaction_width = width;
+            // Wide bubbles measure their pictures against this width too.
+            if app.settings.bm_wide || app.chat_kind() == "channel" {
+                crate::pictures::schedule_best();
+                return;
+            }
             let rows: Vec<usize> = app
                 .messages
                 .iter()

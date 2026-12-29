@@ -64,6 +64,14 @@ impl Thumbs {
         *self = Self::default();
     }
 
+    /// Forgets the decoded pictures (their size changed) but keeps what the
+    /// user asked for and what failed.
+    pub fn drop_pictures(&mut self) {
+        self.images.clear();
+        self.order.clear();
+        self.bytes = 0;
+    }
+
     /// Stores a picture and returns the IDs pushed out of the budget.
     fn insert(&mut self, id: i32, image: Image, bytes: usize) -> Vec<i32> {
         self.images.insert(id, (image, bytes));
@@ -123,12 +131,167 @@ pub struct Layout {
     pub round: bool,
 }
 
+/// How pictures are sized: the Best messages settings and the chat width.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Geom {
+    /// The bubble takes the whole width (Best messages, or a channel post):
+    /// pictures are sized against `inner` instead of the natural 420 px.
+    pub wide: bool,
+    /// Width for pictures inside the widest bubble, in logical pixels
+    /// (0 while the chat has not reported its width yet).
+    pub inner: f32,
+    /// Media size in percent (20..=100).
+    pub percent: u32,
+    /// Album tiles fill the free width (each tile capped by `percent`).
+    pub fill: bool,
+}
+
+impl Default for Geom {
+    fn default() -> Self {
+        Self { wide: false, inner: 0.0, percent: 100, fill: true }
+    }
+}
+
+impl Geom {
+    /// The width pictures are measured against.
+    fn base(&self) -> f32 {
+        if self.wide {
+            if self.inner > 0.0 { self.inner } else { MAX_WIDTH * WIDE_SCALE }
+        } else {
+            MAX_WIDTH
+        }
+    }
+
+    fn factor(&self) -> f32 {
+        self.percent.clamp(20, 100) as f32 / 100.0
+    }
+
+    /// Whether thumbnails must be decoded larger than the layout says
+    /// (the old channel layout, before the chat reported its width).
+    fn upscaled(&self) -> bool {
+        self.wide && self.inner <= 0.0
+    }
+}
+
+/// Balanced rows of album tiles: every tile is at most `cap` wide, a row is
+/// filled up to `available` (or `cap` per tile when fewer fit), and the
+/// space of a row is shared in proportion to `weights`.
+/// Same algorithm as the Best messages plugin for Android.
+pub fn album_tile_rows(weights: &[f32], cap: i32, available: i32) -> Vec<Vec<i32>> {
+    let count = weights.len();
+    if count == 0 {
+        return Vec::new();
+    }
+    let available = available.max(1);
+    let cap = cap.clamp(1, available);
+    let columns = ((available + cap - 1) / cap).max(2) as usize;
+    let row_count = count.div_ceil(columns);
+    let counts: Vec<usize> = (0..row_count)
+        .map(|i| count / row_count + usize::from(i < count % row_count))
+        .collect();
+    let mut rows = Vec::with_capacity(row_count);
+    let mut at = 0;
+    for size in counts {
+        let values: Vec<f64> = weights[at..at + size].iter().map(|w| f64::from(*w).max(1.0)).collect();
+        let target = available.min(size as i32 * cap);
+        let mut exact = vec![0f64; size];
+        let mut pending: Vec<usize> = (0..size).collect();
+        let mut remaining = f64::from(target);
+        while !pending.is_empty() {
+            let total: f64 = pending.iter().map(|&i| values[i]).sum();
+            let capped: Vec<usize> = pending
+                .iter()
+                .copied()
+                .filter(|&i| remaining * values[i] / total >= f64::from(cap))
+                .collect();
+            if capped.is_empty() {
+                for &i in &pending {
+                    exact[i] = remaining * values[i] / total;
+                }
+                break;
+            }
+            for i in capped {
+                exact[i] = f64::from(cap);
+                remaining -= f64::from(cap);
+                pending.retain(|&j| j != i);
+            }
+        }
+        let mut out: Vec<i32> = exact.iter().map(|v| v.floor() as i32).collect();
+        let mut order: Vec<usize> = (0..size).collect();
+        order.sort_by(|&a, &b| (exact[b] - exact[b].floor()).total_cmp(&(exact[a] - exact[a].floor())));
+        for i in order {
+            if out.iter().sum::<i32>() >= target {
+                break;
+            }
+            if out[i] < cap {
+                out[i] += 1;
+            }
+        }
+        rows.push(out);
+        at += size;
+    }
+    rows
+}
+
+/// Width / height of a picture, kept in a sane range.
+fn aspect(m: &MessageRow) -> f32 {
+    (m.image_w as f32 / m.image_h.max(1) as f32).clamp(0.25, 4.0)
+}
+
+/// Album tiles packed side by side (Best messages "fill free space").
+fn fill_album(pictures: &[&MessageRow], available: f32, cap: f32) -> Layout {
+    let weights: Vec<f32> = pictures.iter().map(|m| aspect(m) * 1000.0).collect();
+    let rows = album_tile_rows(&weights, cap.round() as i32, available.round() as i32);
+    let mut cells = Vec::with_capacity(pictures.len());
+    let mut y = 0.0;
+    let mut width: f32 = 0.0;
+    let mut start = 0;
+    let row_total = rows.len();
+    for (r, widths) in rows.iter().enumerate() {
+        let n = widths.len();
+        // The row's height: the median of the tiles' natural heights.
+        let mut heights: Vec<f32> = widths
+            .iter()
+            .enumerate()
+            .map(|(i, w)| *w as f32 / aspect(pictures[start + i]))
+            .collect();
+        heights.sort_by(f32::total_cmp);
+        let h = heights[heights.len() / 2].clamp(MIN_WIDTH.min(cap) * 0.5, MAX_HEIGHT).round();
+        // Gaps come out of the tiles, so the row keeps its total width.
+        let gap_share = GAP * (n.saturating_sub(1)) as f32 / n as f32;
+        let mut x = 0.0;
+        for (i, w) in widths.iter().enumerate() {
+            let tile_w = (*w as f32 - gap_share).max(1.0);
+            cells.push(CellBox {
+                id: pictures[start + i].id,
+                x,
+                y,
+                w: tile_w,
+                h,
+                corners: [
+                    r == 0 && i == 0,
+                    r == 0 && i + 1 == n,
+                    r + 1 == row_total && i == 0,
+                    r + 1 == row_total && i + 1 == n,
+                ],
+            });
+            x += tile_w + GAP;
+        }
+        width = width.max(x - GAP);
+        y += h + GAP;
+        start += n;
+    }
+    Layout { w: width.round(), h: (y - GAP).max(1.0), cells, sticker: false, round: false }
+}
+
 /// Lays out the pictures of one bubble: a single picture at its own shape
-/// (capped), several as an album grid.
-/// `wide`: a channel post, drawn at the full width of the column.
-pub fn layout(parts: &[&MessageRow], wide: bool) -> Option<Layout> {
+/// (capped), several as an album grid, both scaled by the media size of
+/// Best messages and, in a wide bubble, measured against the chat width.
+pub fn layout(parts: &[&MessageRow], geom: &Geom) -> Option<Layout> {
     let pictures: Vec<&MessageRow> = parts.iter().copied().filter(|m| has_picture(m)).collect();
     let first = *pictures.first()?;
+    let base = geom.base();
+    let factor = geom.factor();
     if pictures.len() == 1 {
         let (w0, h0) = (first.image_w as f32, first.image_h as f32);
         let (w, h, sticker, round) = match first.kind.as_str() {
@@ -137,14 +300,26 @@ pub fn layout(parts: &[&MessageRow], wide: bool) -> Option<Layout> {
                 (w0 * k, h0 * k, true, false)
             }
             "round" => (ROUND_SIDE, ROUND_SIDE, false, true),
-            // Full width, at most square: a tall picture is cropped.
-            _ if wide => (MAX_WIDTH, (MAX_WIDTH * h0 / w0).min(MAX_WIDTH).round(), false, false),
             _ => {
+                // The natural shape: fitted into 420×420, a very tall
+                // picture cropped rather than drawn as a sliver.
                 let fitted = w0.min(MAX_HEIGHT * w0 / h0).min(MAX_WIDTH);
-                let w = fitted.max(MIN_WIDTH.min(w0)).round();
-                // A very tall picture is cropped rather than drawn as a sliver.
-                let h = (w * h0 / w0).min(MAX_HEIGHT * 1.3).round();
-                (w, h, false, false)
+                let nw = fitted.max(MIN_WIDTH.min(w0));
+                let nh = (nw * h0 / w0).min(MAX_HEIGHT * 1.3);
+                let ratio = nh / nw;
+                if geom.wide {
+                    // As wide as the media size allows, the shape kept;
+                    // a tall picture is held to a readable height.
+                    let max_h = MAX_HEIGHT * 1.5;
+                    let mut w = (base * factor).max(1.0);
+                    if w * ratio > max_h {
+                        w = max_h / ratio;
+                    }
+                    (w.round(), (w * ratio).round().max(1.0), false, false)
+                } else {
+                    let w = (nw * factor).max(1.0);
+                    (w.round(), (w * ratio).round().max(1.0), false, false)
+                }
             }
         };
         let rounded = !sticker;
@@ -157,9 +332,15 @@ pub fn layout(parts: &[&MessageRow], wide: bool) -> Option<Layout> {
         });
     }
 
+    if geom.fill && geom.percent < 100 {
+        return Some(fill_album(&pictures, base, (base * factor).max(MIN_WIDTH.min(base) * 0.5)));
+    }
+
     let n = pictures.len();
     let columns = if n == 2 || n == 4 { 2 } else { 3 };
-    let width: f32 = if columns == 2 && !wide { 380.0 } else { 420.0 };
+    let natural: f32 = if columns == 2 && !geom.wide { 380.0 } else { 420.0 };
+    // The grid scaled to the chat width (wide) and to the media size.
+    let width = if geom.wide { base * factor } else { natural * factor }.max(MIN_WIDTH.min(natural));
     let side = ((width - GAP * (columns - 1) as f32) / columns as f32).floor();
     let rows = n.div_ceil(columns);
     let mut cells = Vec::with_capacity(n);
@@ -194,6 +375,30 @@ pub fn layout(parts: &[&MessageRow], wide: bool) -> Option<Layout> {
         sticker: false,
         round: false,
     })
+}
+
+thread_local! {
+    /// Debounces re-layouts while the media size slider or the window moves.
+    static BEST_TIMER: slint::Timer = slint::Timer::default();
+}
+
+/// Re-lays out the open chat after a Best messages change: pictures are
+/// decoded again at their new size (the files stay on disk).
+pub fn apply_best() {
+    with_app(|app| {
+        app.thumbs.drop_pictures();
+        app.refresh_all_rows();
+    });
+}
+
+/// `apply_best` after the slider or the window settles; the setting is saved then too.
+pub fn schedule_best() {
+    BEST_TIMER.with(|timer| {
+        timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(120), || {
+            with_app(|app| app.settings.save());
+            apply_best();
+        });
+    });
 }
 
 /// "1:05", "12:00:31".
@@ -458,14 +663,14 @@ fn request(id: i32) {
         let index = app.messages.iter().position(|m| m.id == id)?;
         let range = app.album(index);
         let parts: Vec<&MessageRow> = app.messages[range].iter().collect();
-        let wide = app.chat_kind() == "channel";
-        let layout = layout(&parts, wide)?;
+        let geom = app.geom(index);
+        let layout = layout(&parts, &geom)?;
         if layout.sticker && !app.settings.load_stickers {
             return None;
         }
         let cell = layout.cells.iter().find(|c| c.id == id)?;
         let mut scale = app.ui.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
-        if wide && !layout.sticker && !layout.round {
+        if geom.upscaled() && !layout.sticker && !layout.round {
             scale *= WIDE_SCALE;
         }
         app.thumbs.loading.insert(id);
@@ -986,10 +1191,10 @@ fn reveal(path: &Path) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn row(id: i32, kind: &str, w: i32, h: i32) -> MessageRow {
+    pub(crate) fn row(id: i32, kind: &str, w: i32, h: i32) -> MessageRow {
         MessageRow {
             id,
             peer_id: 1,
@@ -1021,24 +1226,32 @@ mod tests {
 
     #[test]
     fn single_pictures_keep_their_shape_within_limits() {
+        let natural = Geom::default();
         let wide = row(1, "photo", 800, 400);
-        let l = layout(&[&wide], false).unwrap();
+        let l = layout(&[&wide], &natural).unwrap();
         assert_eq!((l.w, l.h), (420.0, 210.0));
 
         let tall = row(2, "photo", 600, 1200);
-        let l = layout(&[&tall], false).unwrap();
-        // In a channel: full width, cropped to a square.
-        let l2 = layout(&[&tall], true).unwrap();
-        assert_eq!((l2.w, l2.h), (420.0, 420.0));
+        let l = layout(&[&tall], &natural).unwrap();
         assert_eq!((l.w, l.h), (210.0, 420.0));
+        // A wide bubble: measured against the chat, a tall one held to 630 px.
+        let full = Geom { wide: true, inner: 800.0, ..Geom::default() };
+        let l2 = layout(&[&wide], &full).unwrap();
+        assert_eq!((l2.w, l2.h), (800.0, 400.0));
+        let l3 = layout(&[&tall], &full).unwrap();
+        assert_eq!((l3.w, l3.h), (315.0, 630.0));
+        // The media size scales the picture and keeps its shape.
+        let half = Geom { percent: 50, ..full };
+        let l4 = layout(&[&wide], &half).unwrap();
+        assert_eq!((l4.w, l4.h), (400.0, 200.0));
 
         // Very narrow: not thinner than 160, cropped in height.
         let sliver = row(3, "photo", 100, 2000);
-        let l = layout(&[&sliver], false).unwrap();
+        let l = layout(&[&sliver], &natural).unwrap();
         assert_eq!(l.w, 100.0);
 
         let sticker = row(4, "sticker", 512, 256);
-        let l = layout(&[&sticker], true).unwrap();
+        let l = layout(&[&sticker], &full).unwrap();
         assert!(l.sticker && l.w == 168.0 && l.h == 84.0);
         assert_eq!(l.cells[0].corners, [false; 4]);
     }
@@ -1047,7 +1260,7 @@ mod tests {
     fn albums_fill_whole_rows() {
         let parts: Vec<MessageRow> = (1..=5).map(|i| row(i, "photo", 800, 600)).collect();
         let refs: Vec<&MessageRow> = parts.iter().collect();
-        let l = layout(&refs, false).unwrap();
+        let l = layout(&refs, &Geom::default()).unwrap();
         assert_eq!(l.w, 420.0);
         assert_eq!(l.cells.len(), 5);
         // Three on top, two stretched below; only the outer corners round.
@@ -1059,9 +1272,40 @@ mod tests {
 
         let pair: Vec<MessageRow> = (1..=2).map(|i| row(i, "photo", 800, 600)).collect();
         let refs: Vec<&MessageRow> = pair.iter().collect();
-        let l = layout(&refs, false).unwrap();
+        let l = layout(&refs, &Geom::default()).unwrap();
         assert_eq!(l.w, 380.0);
         assert_eq!(l.cells[1].corners, [false, true, false, true]);
+    }
+
+    #[test]
+    fn tile_rows_cap_every_tile_and_fill_the_row() {
+        // 20 %: five tiles of at most 200 fit into 1000.
+        let rows = album_tile_rows(&[1333.0; 4], 200, 1000);
+        assert_eq!(rows, vec![vec![200, 200, 200, 200]]);
+        // 40 %: three per row, balanced into 2 + 2 for four tiles.
+        let rows = album_tile_rows(&[1000.0; 4], 400, 1000);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| r.len() == 2 && r.iter().all(|w| *w <= 400)));
+        // A wide picture takes more of a full row, every tile still capped.
+        let rows = album_tile_rows(&[2000.0, 500.0, 500.0], 400, 1000);
+        assert_eq!(rows[0].iter().sum::<i32>(), 1000);
+        assert!(rows[0].iter().all(|w| *w <= 400));
+        assert!(album_tile_rows(&[], 100, 1000).is_empty());
+    }
+
+    #[test]
+    fn filled_albums_put_small_tiles_side_by_side() {
+        let parts: Vec<MessageRow> = (1..=4).map(|i| row(i, "photo", 800, 600)).collect();
+        let refs: Vec<&MessageRow> = parts.iter().collect();
+        let geom = Geom { wide: true, inner: 1000.0, percent: 20, fill: true };
+        let l = layout(&refs, &geom).unwrap();
+        // One row, every tile about 200 wide, all at the same height.
+        assert!(l.cells.iter().all(|c| c.y == 0.0 && c.w <= 200.0 && c.w > 190.0));
+        assert!(l.cells.windows(2).all(|p| p[0].h == p[1].h));
+        assert!(l.w <= 800.0);
+        // Without "fill", the usual grid at 20 % of the width.
+        let grid = layout(&refs, &Geom { fill: false, ..geom }).unwrap();
+        assert_eq!(grid.w, 200.0);
     }
 
     #[test]

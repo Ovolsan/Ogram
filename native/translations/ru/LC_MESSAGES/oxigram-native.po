@@ -2400,3 +2400,42 @@ msgstr "Ещё"
 
 msgid "Recent"
 msgstr "Недавние"
+
+msgid "Wide messages"
+msgstr "Широкие сообщения"
+
+msgid "Bubbles take the whole width of the chat; text, photos, videos and albums share the same side edges."
+msgstr "Облачка занимают всю ширину чата; у текста, фото, видео и альбомов общие боковые границы."
+
+msgid "Hide avatars in chats"
+msgstr "Скрывать аватары в чатах"
+
+msgid "No avatar column next to messages in groups."
+msgstr "Нет колонки аватаров рядом с сообщениями в группах."
+
+msgid "Hide avatars in channels"
+msgstr "Скрывать аватары в каналах"
+
+msgid "No avatars of channels next to posts sent on behalf of a channel and in comments."
+msgstr "Нет аватаров каналов рядом с сообщениями от имени канала и в комментариях."
+
+msgid "Sender name above media"
+msgstr "Имя отправителя над медиа"
+
+msgid "A clickable name above incoming photos, videos, GIFs and albums in groups, private chats and bots."
+msgstr "Кликабельное имя над входящими фото, видео, GIF и альбомами в группах, личных чатах и ботах."
+
+msgid "Fill free space with album tiles"
+msgstr "Заполнять альбомом свободное место"
+
+msgid "Smaller album tiles are placed side by side; the media size limits each tile, not the whole grid. At 100 % the usual grid is used."
+msgstr "Уменьшенные плитки альбома стоят рядом; размер медиа ограничивает каждую плитку, а не всю сетку. При 100 % используется обычная сетка."
+
+msgid "Best messages"
+msgstr "Best messages"
+
+msgid "Media size"
+msgstr "Размер медиа"
+
+msgid "The widest a single photo, video or GIF may be, or each album tile when they fill the free space. Captions stay wide."
+msgstr "Наибольшая ширина одиночного фото, видео или GIF, а при заполнении свободного места — каждой плитки альбома. Подписи остаются широкими."

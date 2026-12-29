@@ -1611,6 +1611,40 @@ impl App {
             .unwrap_or("")
     }
 
+    /// Whether a message gets the avatar column (incoming, in a group),
+    /// unless Best messages hides it for this kind of sender.
+    fn sender_slot(&self, m: &MessageRow) -> bool {
+        if self.chat_kind() != "group" || m.outgoing || m.kind == "service" {
+            return false;
+        }
+        // Bot API ids: users are positive, chats and channels negative.
+        let from_channel = m.sender_id.is_some_and(|id| id < 0);
+        if from_channel {
+            !self.settings.bm_hide_avatars_channels
+        } else {
+            !self.settings.bm_hide_avatars_chats
+        }
+    }
+
+    /// How the pictures of `messages[index]` are sized.
+    pub fn geom(&self, index: usize) -> pictures::Geom {
+        let wide = self.settings.bm_wide || self.chat_kind() == "channel";
+        let slot = self.messages.get(index).is_some_and(|m| self.sender_slot(m));
+        // The widest bubble minus the avatar column (28 + 8 px) and the
+        // padding around the pictures (4 px on each side).
+        let inner = if self.reaction_width > 0.0 {
+            (self.reaction_width - if slot { 36.0 } else { 0.0 } - 8.0).max(120.0)
+        } else {
+            0.0
+        };
+        pictures::Geom {
+            wide,
+            inner,
+            percent: settings::normalize_percent(self.settings.bm_media_percent as f32),
+            fill: self.settings.bm_fill_album,
+        }
+    }
+
     /// Whether `b` continues the bubble run of `a` (same side, same day, and
     /// in groups the same sender within a few minutes).
     fn continues(&self, a: &MessageRow, b: &MessageRow) -> bool {
@@ -1636,9 +1670,10 @@ impl App {
             return MessageItem { id: self.messages[index].id, hidden: true, ..Default::default() };
         }
         let parts: Vec<&MessageRow> = self.messages[album.clone()].iter().collect();
-        let wide = self.chat_kind() == "channel";
+        let geom = self.geom(index);
+        let wide = geom.wide;
         let sticker_blocked = !self.settings.load_stickers;
-        let media = pictures::layout(&parts, wide)
+        let media = pictures::layout(&parts, &geom)
             .filter(|l| !(sticker_blocked && l.sticker));
         let m = &self.messages[index];
         let prev = index.checked_sub(1).map(|i| &self.messages[i]);
@@ -1718,7 +1753,31 @@ impl App {
         let has_reactions = parts.iter().any(|p| !p.reactions.is_empty());
         let quote = replies::quote(self, m);
         let group_incoming = group && !m.outgoing && !service;
-        let show_sender_avatar = group_incoming && tail;
+        let sender_slot = self.sender_slot(m);
+        let show_sender_avatar = sender_slot && tail;
+        // Best messages: the sender's name above incoming pictures, also in
+        // private chats and bots (groups already name every run).
+        let has_picture = media.as_ref().is_some_and(|l| !l.sticker && !l.round);
+        let private_media = self.settings.bm_sender_on_media
+            && self.chat_kind() == "user"
+            && !m.outgoing
+            && !service
+            && has_picture;
+        let sender_name = if group_incoming && !joined {
+            m.sender_name.clone()
+        } else if private_media {
+            if m.sender_name.is_empty() {
+                self.chat.and_then(|peer| self.dialog(peer)).map(|d| d.title.clone()).unwrap_or_default()
+            } else {
+                m.sender_name.clone()
+            }
+        } else {
+            String::new()
+        };
+        let sender_link = match m.sender_id {
+            Some(id) if id > 0 && !sender_name.is_empty() => format!("oxi-user:{id}"),
+            _ => String::new(),
+        };
         let sender_id = m.sender_id.unwrap_or_default();
         let sender_photo = if show_sender_avatar && self.settings.avatars {
             m.sender_id.and_then(|id| self.avatars.get(&id).cloned())
@@ -1760,13 +1819,10 @@ impl App {
             time: format::time(m.date).into(),
             outgoing: m.outgoing,
             ticks,
-            sender: if group_incoming && !joined {
-                m.sender_name.clone().into()
-            } else {
-                SharedString::new()
-            },
+            sender: sender_name.into(),
+            sender_link: sender_link.into(),
             sender_color: format::name_color(sender_id),
-            sender_slot: group_incoming,
+            sender_slot,
             show_sender_avatar,
             sender_initial: if show_sender_avatar {
                 format::initial(&m.sender_name).into()
