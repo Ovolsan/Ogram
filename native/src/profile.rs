@@ -282,7 +282,7 @@ fn load_photo(peer: i64, photo_id: String, generation: u64) {
             tokio::task::spawn_blocking(move || {
                 let picture = crate::pictures::open_image(path).ok()?;
                 let big = picture.resize_to_fill(px, px, image::imageops::FilterType::Triangle);
-                Some(crate::circle(big.to_rgba8()))
+                Some(crate::avatar_shape(big.to_rgba8()))
             })
             .await
             .ok()

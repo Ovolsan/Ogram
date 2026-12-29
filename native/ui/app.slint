@@ -335,35 +335,40 @@ export global Player {
 // settings at start and when they change.
 export global Theme {
     in-out property <bool> light: false;
-    in-out property <bool> webk: true;
+    in-out property <bool> webk: false;
+    // The look of Best-keyboard, Best-Inventory and HTML Note: dark panels,
+    // one blue accent, hairlines between panels, no rounded corners.
+    in-out property <bool> best: true;
+    // Corner radius factor: 0 in the Best look.
+    out property <float> rk: root.best ? 0 : 1;
     // "Размер текста": 0.82 small, 0.9 normal, 1.05 large (Ctrl+wheel 0.6..=1.6)
     in-out property <float> scale: 0.9;
-    out property <color> bg: root.light ? #ffffff : root.webk ? #0f0f0f : #0e1621;
-    out property <color> raised: root.light ? #ffffff : root.webk ? #212121 : #17212b;
-    out property <color> input: root.light ? #f1f3f5 : root.webk ? #2c2c2c : #242f3d;
-    out property <color> hover: root.light ? #f1f3f5 : root.webk ? #2b2b2b : #202b36;
-    out property <color> active: root.light ? #3e88f7 : root.webk ? #8774e1 : #2b5278;
+    out property <color> bg: root.best && !root.light ? #111214 : root.light ? #ffffff : root.webk ? #0f0f0f : #0e1621;
+    out property <color> raised: root.best && !root.light ? #18191c : root.light ? #ffffff : root.webk ? #212121 : #17212b;
+    out property <color> input: root.best && !root.light ? #16171a : root.light ? #f1f3f5 : root.webk ? #2c2c2c : #242f3d;
+    out property <color> hover: root.best && !root.light ? #2a2c31 : root.light ? #f1f3f5 : root.webk ? #2b2b2b : #202b36;
+    out property <color> active: root.best && !root.light ? #2b3b52 : root.light ? #3e88f7 : root.webk ? #8774e1 : #2b5278;
     // Text on the selected chat
-    out property <color> active-text: root.light ? #ffffff : #f5f5f5;
-    out property <color> border: root.light ? #e3e6ea : root.webk ? #141414 : #0f1923;
-    out property <color> text: root.light ? #0f1419 : #f5f5f5;
+    out property <color> active-text: root.best && !root.light ? #cfe4ff : root.light ? #ffffff : #f5f5f5;
+    out property <color> border: root.best && !root.light ? #2c2e33 : root.light ? #e3e6ea : root.webk ? #141414 : #0f1923;
+    out property <color> text: root.best && !root.light ? #e6e6e9 : root.light ? #0f1419 : #f5f5f5;
     // Text on an outgoing bubble (blue/purple)
-    out property <color> text-out: root.light ? #ffffff : #f5f5f5;
-    out property <color> dim: root.light ? #707a85 : root.webk ? #aaaaaa : #7f91a4;
-    out property <color> accent: root.light ? #3390ec : root.webk ? #8774e1 : #5ea5e8;
-    out property <color> accent-text: root.light ? #ffffff : root.webk ? #ffffff : #06121f;
-    out property <color> danger: root.light ? #e53935 : root.webk ? #ff595a : #ff6b6b;
-    out property <color> bubble-in: root.light ? #ffffff : root.webk ? #212121 : #182533;
-    out property <color> bubble-out: root.light ? #3d8ee6 : root.webk ? #766ac8 : #2b5278;
-    out property <color> pill: root.light ? #3c5a7852 : root.webk ? #3d2859cc : #0e1621b8;
-    out property <color> read-tick: root.light ? #ffffff : root.webk ? #ffffff : #6ec6ff;
+    out property <color> text-out: root.best && !root.light ? #e6e6e9 : root.light ? #ffffff : #f5f5f5;
+    out property <color> dim: root.best && !root.light ? #9a9ba3 : root.light ? #707a85 : root.webk ? #aaaaaa : #7f91a4;
+    out property <color> accent: root.best && !root.light ? #5aa9ff : root.light ? #3390ec : root.webk ? #8774e1 : #5ea5e8;
+    out property <color> accent-text: root.best && !root.light ? #0b1320 : root.light ? #ffffff : root.webk ? #ffffff : #06121f;
+    out property <color> danger: root.best && !root.light ? #ff6b6b : root.light ? #e53935 : root.webk ? #ff595a : #ff6b6b;
+    out property <color> bubble-in: root.best && !root.light ? #1f2024 : root.light ? #ffffff : root.webk ? #212121 : #182533;
+    out property <color> bubble-out: root.best && !root.light ? #243650 : root.light ? #3d8ee6 : root.webk ? #766ac8 : #2b5278;
+    out property <color> pill: root.best && !root.light ? #26282dd9 : root.light ? #3c5a7852 : root.webk ? #3d2859cc : #0e1621b8;
+    out property <color> read-tick: root.best && !root.light ? #5aa9ff : root.light ? #ffffff : root.webk ? #ffffff : #6ec6ff;
     // Menus and toasts
-    out property <color> menu: root.light ? #ffffff : root.webk ? #212121 : #1f2c3a;
+    out property <color> menu: root.best && !root.light ? #26282d : root.light ? #ffffff : root.webk ? #212121 : #1f2c3a;
     // The chat background: a vertical gradient under the doodle pattern
-    out property <color> chat-top: root.light ? #cfe3f5 : root.webk ? #0f0b17 : #0e1621;
-    out property <color> chat-bottom: root.light ? #d7ead9 : root.webk ? #0d0a14 : #0b121a;
+    out property <color> chat-top: root.best && !root.light ? #111214 : root.light ? #cfe3f5 : root.webk ? #0f0b17 : #0e1621;
+    out property <color> chat-bottom: root.best && !root.light ? #111214 : root.light ? #d7ead9 : root.webk ? #0d0a14 : #0b121a;
     // The pattern is drawn in white; light tints it dark blue, webk tints it subtle purple.
-    out property <color> pattern-tint: root.light ? #305070 : root.webk ? #d0aaff : transparent;
+    out property <color> pattern-tint: root.best && !root.light ? transparent : root.light ? #305070 : root.webk ? #d0aaff : transparent;
     out property <length> column: 820px * root.scale;
 }
 
@@ -417,7 +422,7 @@ component Avatar inherits Rectangle {
     in property <length> size: 48px;
     width: self.size;
     height: self.size;
-    border-radius: self.size / 2;
+    border-radius: (self.size / 2) * Theme.rk;
     clip: true;
     // A photo comes already cut to a circle (see `circle` in main.rs).
     background: root.saved ? #4c9ffe : root.has-photo ? transparent : root.tint;
@@ -457,7 +462,7 @@ component Field inherits Rectangle {
         input.set-selection-offsets(bytes, bytes);
     }
     height: 40px;
-    border-radius: 8px;
+    border-radius: (8px) * Theme.rk;
     background: Theme.input;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.border;
@@ -496,7 +501,7 @@ component Button inherits Rectangle {
     in property <string> kind: "primary";
     callback clicked();
     height: root.kind == "link" ? 24px : 40px;
-    border-radius: 8px;
+    border-radius: (8px) * Theme.rk;
     background: root.kind != "primary" ? transparent : touch.has-hover && root.enabled ? #74b3ee : Theme.accent;
     border-width: root.kind == "ghost" ? 1px : 0;
     border-color: #2a3949;
@@ -524,7 +529,7 @@ component Badge inherits Rectangle {
     in property <bool> on-active;
     height: 22px;
     min-width: 22px;
-    border-radius: 11px;
+    border-radius: (11px) * Theme.rk;
     background: root.on-active ? white : root.quiet ? Theme.dim : Theme.accent;
     HorizontalLayout {
         padding-left: 7px;
@@ -552,7 +557,7 @@ component DialogRow inherits Rectangle {
         y: 1px;
         width: parent.width - (Theme.webk ? 16px : 12px) * Theme.scale;
         height: parent.height - 2px;
-        border-radius: (Theme.webk ? 14px : 10px) * Theme.scale;
+        border-radius: ((Theme.webk ? 14px : 10px) * Theme.scale) * Theme.rk;
         background: root.item.active ? Theme.active : touch.has-hover ? Theme.hover : transparent;
     }
     touch := TouchArea {
@@ -600,7 +605,7 @@ component DialogRow inherits Rectangle {
                     y: parent.height - 13px * Theme.scale;
                     width: 12px * Theme.scale;
                     height: 12px * Theme.scale;
-                    border-radius: 6px * Theme.scale;
+                    border-radius: (6px * Theme.scale) * Theme.rk;
                     border-width: 2px * Theme.scale;
                     border-color: root.item.active ? Theme.active : touch.has-hover ? Theme.hover : Theme.raised;
                     background: #4fce5d;
@@ -610,7 +615,7 @@ component DialogRow inherits Rectangle {
                     y: -3px * Theme.scale;
                     width: max(20px * Theme.scale, mini-badge-txt.preferred-width + 10px * Theme.scale);
                     height: 18px * Theme.scale;
-                    border-radius: 9px * Theme.scale;
+                    border-radius: (9px * Theme.scale) * Theme.rk;
                     border-width: 1.5px;
                     border-color: root.item.active ? Theme.active : Theme.raised;
                     background: root.item.muted ? Theme.dim : Theme.accent;
@@ -724,7 +729,7 @@ component ArchiveRow inherits Rectangle {
             Rectangle {
                 width: 48px * Theme.scale;
                 height: 48px * Theme.scale;
-                border-radius: 24px * Theme.scale;
+                border-radius: (24px * Theme.scale) * Theme.rk;
                 background: Theme.input;
                 Icon {
                     size: 22px * Theme.scale;
@@ -813,7 +818,7 @@ component FolderTabs inherits Rectangle {
                         Rectangle {
                             height: 18px * Theme.scale;
                             min-width: 18px * Theme.scale;
-                            border-radius: 9px * Theme.scale;
+                            border-radius: (9px * Theme.scale) * Theme.rk;
                             background: tab.on ? Theme.accent : Theme.dim;
                             HorizontalLayout {
                                 padding-left: 5px * Theme.scale;
@@ -836,7 +841,7 @@ component FolderTabs inherits Rectangle {
                     y: parent.height - 3px;
                     width: parent.width - 16px;
                     height: 3px;
-                    border-radius: 1.5px;
+                    border-radius: (1.5px) * Theme.rk;
                     background: Theme.accent;
                 }
             }
@@ -913,7 +918,7 @@ component ProfileRow inherits Rectangle {
         y: (parent.height - 34px) / 2;
         width: 34px;
         height: 34px;
-        border-radius: 17px;
+        border-radius: (17px) * Theme.rk;
         background: root.line.kind == "phone" ? #4fae4e
             : root.line.kind == "username" ? #3e88f7
             : root.line.kind == "birthday" ? #8774e1
@@ -988,7 +993,7 @@ component ContactsWindow inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: min(400px, parent.width - 32px);
         height: min(560px, parent.height - 48px);
-        border-radius: 12px;
+        border-radius: (12px) * Theme.rk;
         background: Theme.raised;
         drop-shadow-blur: 30px;
         drop-shadow-color: #00000080;
@@ -1013,7 +1018,7 @@ component ContactsWindow inherits Rectangle {
                     Rectangle {
                         width: 36px;
                         height: 36px;
-                        border-radius: 18px;
+                        border-radius: (18px) * Theme.rk;
                         background: close-touch.has-hover ? Theme.hover : transparent;
                         close-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -1039,7 +1044,7 @@ component ContactsWindow inherits Rectangle {
                     y: 0;
                     width: parent.width - 28px;
                     height: 36px;
-                    border-radius: 18px;
+                    border-radius: (18px) * Theme.rk;
                     background: Theme.input;
                     border-width: 1px;
                     border-color: search.has-focus ? Theme.accent : transparent;
@@ -1098,7 +1103,7 @@ component ContactsWindow inherits Rectangle {
 component Pill inherits Rectangle {
     in property <string> text;
     background: Theme.pill;
-    border-radius: 14px;
+    border-radius: (14px) * Theme.rk;
     border-width: 1px;
     border-color: #ffffff14;
     HorizontalLayout {
@@ -1154,7 +1159,7 @@ component Reactions inherits VerticalLayout {
         for chip in row.chips: Rectangle {
             width: chip-row.preferred-width;
             height: 26px;
-            border-radius: 13px;
+            border-radius: (13px) * Theme.rk;
             background: chip.mine ? (root.outgoing ? #ffffff45 : #3a6ea5) : (root.outgoing ? #ffffff1f : Theme.hover);
             border-width: chip.mine ? 1px : 0;
             border-color: root.outgoing ? #ffffffa0 : Theme.accent;
@@ -1217,7 +1222,7 @@ component MediaBox inherits Rectangle {
         y: c.y * root.k;
         width: c.w * root.k;
         height: c.h * root.k;
-        property <length> r: root.m.round ? self.width / 2 : root.m.sticker ? 0 : 12px;
+        property <length> r: root.m.round ? self.width / 2 : root.m.sticker ? 0 : 12px * Theme.rk;
         border-top-left-radius: c.tl ? self.r : 0;
         border-top-right-radius: c.tr ? self.r : 0;
         border-bottom-left-radius: c.bl ? self.r : 0;
@@ -1250,7 +1255,7 @@ component MediaBox inherits Rectangle {
             y: (parent.height - self.height) / 2;
             width: 44px;
             height: 44px;
-            border-radius: 22px;
+            border-radius: (22px) * Theme.rk;
             background: #0000008c;
             Path {
                 x: 15px;
@@ -1268,7 +1273,7 @@ component MediaBox inherits Rectangle {
             y: 8px;
             width: badge.preferred-width + 14px;
             height: 18px;
-            border-radius: 9px;
+            border-radius: (9px) * Theme.rk;
             background: #00000080;
             badge := Text {
                 x: 7px;
@@ -1340,7 +1345,7 @@ component FileRow inherits Rectangle {
         y: 2px;
         width: 44px;
         height: 44px;
-        border-radius: 22px;
+        border-radius: (22px) * Theme.rk;
         background: root.lit;
         // Not downloaded: an arrow down
         if root.f.state == 0: Path {
@@ -1395,13 +1400,13 @@ component FileRow inherits Rectangle {
         y: 27px;
         width: parent.width - 54px;
         height: 3px;
-        border-radius: 1.5px;
+        border-radius: (1.5px) * Theme.rk;
         background: root.outgoing ? #ffffff40 : #7f91a440;
         Rectangle {
             x: 0;
             width: parent.width * max(0, min(1, root.f.progress));
             height: parent.height;
-            border-radius: 1.5px;
+            border-radius: (1.5px) * Theme.rk;
             background: root.lit;
         }
     }
@@ -1440,7 +1445,7 @@ component TrackRow inherits Rectangle {
         y: 0;
         width: 40px;
         height: 40px;
-        border-radius: 20px;
+        border-radius: (20px) * Theme.rk;
         background: root.m.outgoing ? #ffffff : Theme.accent;
         if !root.running: Path {
             x: 11px;
@@ -1535,12 +1540,12 @@ component TrackRow inherits Rectangle {
         y: root.m.track == 2 ? 26px : 11px;
         width: root.bar-w;
         height: 4px;
-        border-radius: 2px;
+        border-radius: (2px) * Theme.rk;
         background: root.base;
         Rectangle {
             width: parent.width * root.shown-progress;
             height: parent.height;
-            border-radius: 2px;
+            border-radius: (2px) * Theme.rk;
             background: root.lit;
         }
         Rectangle {
@@ -1548,7 +1553,7 @@ component TrackRow inherits Rectangle {
             y: -3px;
             width: 10px;
             height: 10px;
-            border-radius: 5px;
+            border-radius: (5px) * Theme.rk;
             background: root.lit;
             visible: root.active;
         }
@@ -1686,12 +1691,12 @@ component MessageView inherits VerticalLayout {
             property <length> content: max(self.inline ? measure.preferred-width + self.meta-w : min(measure.preferred-width, self.max-text), meta-probe.preferred-width, sender.preferred-width, kind.preferred-width, react-probe.preferred-width, root.m.track > 0 ? 230px * Theme.scale : 0px, root.m.files.length > 0 ? 260px * Theme.scale : 0px, root.m.buttons.length > 0 ? 240px * Theme.scale : 0px, root.m.reply ? min(260px * Theme.scale, max(reply-who-probe.preferred-width, reply-text-probe.preferred-width) + 14px * Theme.scale) : 0px);
             width: self.wide ? root.max-bubble : self.has-media ? self.mw + 2 * self.mpad : min(root.max-bubble, self.content + 2 * self.pad-x + 1px);
             background: self.bare ? transparent : root.m.outgoing ? Theme.bubble-out : Theme.bubble-in;
-            border-top-left-radius: 18px;
-            border-top-right-radius: 18px;
-            border-bottom-left-radius: root.m.tail && !root.m.outgoing ? 0px : 18px;
-            border-bottom-right-radius: root.m.tail && root.m.outgoing ? 0px : 18px;
+            border-top-left-radius: (18px) * Theme.rk;
+            border-top-right-radius: (18px) * Theme.rk;
+            border-bottom-left-radius: (root.m.tail && !root.m.outgoing ? 0px : 18px) * Theme.rk;
+            border-bottom-right-radius: (root.m.tail && root.m.outgoing ? 0px : 18px) * Theme.rk;
             // Speech-bubble tail ("пимпочка") on the last message of a group.
-            if root.m.tail && !self.bare && !root.m.outgoing: Path {
+            if root.m.tail && !self.bare && !root.m.outgoing && !Theme.best: Path {
                 x: -8px;
                 y: parent.height - 15px;
                 width: 9px;
@@ -1701,7 +1706,7 @@ component MessageView inherits VerticalLayout {
                 fill: bubble.background;
                 commands: "M9 0 L9 15 L0 15 C4.5 13 7 8 8 0 Z";
             }
-            if root.m.tail && !self.bare && root.m.outgoing: Path {
+            if root.m.tail && !self.bare && root.m.outgoing && !Theme.best: Path {
                 x: parent.width - 1px;
                 y: parent.height - 15px;
                 width: 9px;
@@ -1866,7 +1871,7 @@ component MessageView inherits VerticalLayout {
                 // The quote of the answered message; a click jumps to it.
                 if root.m.reply: Rectangle {
                     height: 40px * Theme.scale;
-                    border-radius: 4px;
+                    border-radius: (4px) * Theme.rk;
                     background: root.m.outgoing ? #ffffff1f : #6ab3f31a;
                     clip: true;
                     Rectangle {
@@ -2036,7 +2041,7 @@ component MessageView inherits VerticalLayout {
                             }
                         }
                         if blk.is-code: Rectangle {
-                            border-radius: 8px;
+                            border-radius: (8px) * Theme.rk;
                             background: root.m.outgoing ? #00000033 : Theme.light ? #0000000d : #141414;
                             border-width: 1px;
                             border-color: root.m.outgoing ? #ffffff1a : Theme.light ? #00000014 : #ffffff14;
@@ -2044,8 +2049,8 @@ component MessageView inherits VerticalLayout {
                             VerticalLayout {
                                 Rectangle {
                                     height: 28px;
-                                    border-top-left-radius: 8px;
-                                    border-top-right-radius: 8px;
+                                    border-top-left-radius: (8px) * Theme.rk;
+                                    border-top-right-radius: (8px) * Theme.rk;
                                     background: root.m.outgoing ? #00000024 : Theme.light ? #00000008 : #ffffff08;
                                     HorizontalLayout {
                                         padding-left: 11px;
@@ -2064,7 +2069,7 @@ component MessageView inherits VerticalLayout {
                                             y: 3px;
                                             height: 22px;
                                             width: copy-row.preferred-width + 14px;
-                                            border-radius: 6px;
+                                            border-radius: (6px) * Theme.rk;
                                             background: copy-touch.has-hover ? #ffffff1e : transparent;
                                             copy-touch := TouchArea {
                                                 mouse-cursor: pointer;
@@ -2136,7 +2141,7 @@ component MessageView inherits VerticalLayout {
                     for b in row.items: Rectangle {
                         height: 34px;
                         horizontal-stretch: 1;
-                        border-radius: 8px;
+                        border-radius: (8px) * Theme.rk;
                         background: key-touch.has-hover ? #ffffff2e : #ffffff17;
                         key-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -2205,7 +2210,7 @@ component MessageView inherits VerticalLayout {
                 y: parent.height - bubble.mpad - self.height - 6px;
                 width: on-pic.preferred-width + 14px;
                 height: 20px;
-                border-radius: 10px;
+                border-radius: (10px) * Theme.rk;
                 background: #00000073;
                 on-pic := Meta {
                     x: 7px;
@@ -2274,7 +2279,7 @@ component LoginCard inherits Rectangle {
             Rectangle {
                 width: min(380px, root.width - 48px);
                 background: Theme.raised;
-                border-radius: 12px;
+                border-radius: (12px) * Theme.rk;
                 border-width: 1px;
                 border-color: Theme.border;
                 VerticalLayout {
@@ -2395,7 +2400,7 @@ component LoginCard inherits Rectangle {
                                 Rectangle {
                                     width: 104px;
                                     height: 40px;
-                                    border-radius: 8px;
+                                    border-radius: (8px) * Theme.rk;
                                     background: country-touch.has-hover ? Theme.hover : Theme.input;
                                     border-width: 1px;
                                     border-color: Theme.border;
@@ -2541,7 +2546,7 @@ component LoginCard inherits Rectangle {
                             Rectangle {
                                 width: 220px;
                                 height: 220px;
-                                border-radius: 12px;
+                                border-radius: (12px) * Theme.rk;
                                 background: white;
                                 Path {
                                     width: parent.width;
@@ -2691,7 +2696,7 @@ component LoginCard inherits Rectangle {
             y: max(16px, (parent.height - self.height) / 2);
             width: min(380px, parent.width - 32px);
             height: min(520px, parent.height - 32px);
-            border-radius: 12px;
+            border-radius: (12px) * Theme.rk;
             background: Theme.raised;
             drop-shadow-blur: 20px;
             drop-shadow-color: #00000066;
@@ -2722,7 +2727,7 @@ component LoginCard inherits Rectangle {
                 ListView {
                     for item[index] in root.country-items: Rectangle {
                         height: 40px;
-                        border-radius: 8px;
+                        border-radius: (8px) * Theme.rk;
                         background: row-touch.has-hover ? Theme.hover : transparent;
                         row-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -2790,7 +2795,7 @@ component DangerButton inherits Rectangle {
     callback clicked();
     height: 40px;
     min-width: 110px;
-    border-radius: 8px;
+    border-radius: (8px) * Theme.rk;
     background: touch.has-hover ? #ff8585 : Theme.danger;
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -2833,7 +2838,7 @@ component Modal inherits Rectangle {
         width: min(root.box-width, parent.width - 32px);
         // Never taller than the window: a long dialog scrolls inside.
         height: min(body.preferred-height, parent.height - 32px);
-        border-radius: 12px;
+        border-radius: (12px) * Theme.rk;
         background: Theme.raised;
         drop-shadow-blur: 30px;
         drop-shadow-color: #00000080;
@@ -2884,7 +2889,7 @@ component SettingsRow inherits Rectangle {
     in property <bool> danger;
     callback clicked();
     height: 48px;
-    border-radius: 10px;
+    border-radius: (10px) * Theme.rk;
     background: row-touch.has-hover ? Theme.hover : transparent;
     row-touch := TouchArea {
         mouse-cursor: pointer;
@@ -2901,7 +2906,7 @@ component SettingsRow inherits Rectangle {
             Rectangle {
                 width: 30px;
                 height: 30px;
-                border-radius: 8px;
+                border-radius: (8px) * Theme.rk;
                 background: root.tint;
                 StrokeIcon {
                     x: 5px;
@@ -2949,7 +2954,7 @@ component InfoRow inherits Rectangle {
             Rectangle {
                 width: 30px;
                 height: 30px;
-                border-radius: 8px;
+                border-radius: (8px) * Theme.rk;
                 background: root.tint;
                 StrokeIcon {
                     x: 5px;
@@ -2986,7 +2991,7 @@ component ToggleRow inherits Rectangle {
     in property <SaverOption> option;
     callback toggle(string);
     height: 12px + 21px + 2px + root.option.note-lines * 18px + 12px;
-    border-radius: 10px;
+    border-radius: (10px) * Theme.rk;
     background: toggle-touch.has-hover ? Theme.hover : transparent;
     toggle-touch := TouchArea {
         mouse-cursor: pointer;
@@ -3022,14 +3027,14 @@ component ToggleRow inherits Rectangle {
             Rectangle {
                 width: 34px;
                 height: 18px;
-                border-radius: 9px;
+                border-radius: (9px) * Theme.rk;
                 background: root.option.on ? Theme.accent : Theme.input;
                 Rectangle {
                     x: root.option.on ? parent.width - self.width - 3px : 3px;
                     y: 3px;
                     width: 12px;
                     height: 12px;
-                    border-radius: 6px;
+                    border-radius: (6px) * Theme.rk;
                     background: root.option.on ? white : Theme.dim;
                 }
             }
@@ -3039,7 +3044,7 @@ component ToggleRow inherits Rectangle {
 
 component SettingsCard inherits Rectangle {
     background: Theme.raised;
-    border-radius: 14px;
+    border-radius: (14px) * Theme.rk;
     height: card-body.preferred-height;
     card-body := VerticalLayout {
         padding: 4px;
@@ -3188,7 +3193,7 @@ component SettingsPanel inherits Rectangle {
                 width: 40px;
                 height: 40px;
                 y: 8px;
-                border-radius: 20px;
+                border-radius: (20px) * Theme.rk;
                 background: back-touch.has-hover ? Theme.hover : transparent;
                 back-touch := TouchArea {
                     mouse-cursor: pointer;
@@ -3652,7 +3657,7 @@ component SettingsPanel inherits Rectangle {
                         { code: "uk", name: "Українська" },
                     ]: Rectangle {
                         height: 36px;
-                        border-radius: 10px;
+                        border-radius: (10px) * Theme.rk;
                         background: lang.code == root.language-code
                             ? (Theme.webk ? #8774e12e : Theme.input)
                             : lang-touch.has-hover ? Theme.hover : transparent;
@@ -3701,7 +3706,7 @@ component SettingsPanel inherits Rectangle {
                     }
                     Rectangle {
                         height: 36px;
-                        border-radius: 10px;
+                        border-radius: (10px) * Theme.rk;
                         background: suggest-lang-touch.has-hover ? Theme.hover : transparent;
                         suggest-lang-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -3846,12 +3851,12 @@ component SettingsPanel inherits Rectangle {
 
                     if root.update-busy && root.update-progress > 0: Rectangle {
                         height: 4px;
-                        border-radius: 2px;
+                        border-radius: (2px) * Theme.rk;
                         background: Theme.input;
                         Rectangle {
                             x: 0;
                             width: parent.width * max(0, min(1, root.update-progress));
-                            border-radius: 2px;
+                            border-radius: (2px) * Theme.rk;
                             background: Theme.accent;
                         }
                     }
@@ -4712,7 +4717,7 @@ export component AppWindow inherits Window {
             min-width: root.compact-mode ? 0px : root.left-w;
             max-width: root.compact-mode ? 100000px : root.left-w;
             background: Theme.raised;
-            border-radius: Theme.webk && !root.compact-mode ? 20px : 0px;
+            border-radius: (Theme.webk && !root.compact-mode ? 20px : 0px) * Theme.rk;
             border-width: Theme.webk && !root.compact-mode ? 1px : 0px;
             border-color: #ffffff12;
             clip: Theme.webk && !root.compact-mode;
@@ -4728,7 +4733,7 @@ export component AppWindow inherits Window {
                         Rectangle {
                             width: 36px * Theme.scale;
                             height: 36px * Theme.scale;
-                            border-radius: 18px * Theme.scale;
+                            border-radius: (18px * Theme.scale) * Theme.rk;
                             background: burger-touch.has-hover ? Theme.hover : transparent;
                             burger-touch := TouchArea {
                                 clicked => {
@@ -4746,7 +4751,7 @@ export component AppWindow inherits Window {
                                 y: 6px;
                                 width: 7px;
                                 height: 7px;
-                                border-radius: 3.5px;
+                                border-radius: (3.5px) * Theme.rk;
                                 background: root.update-level == "critical" ? #e5534b : root.update-level == "major" ? #3fb950 : Theme.accent;
                             }
                         }
@@ -4757,7 +4762,7 @@ export component AppWindow inherits Window {
                         Rectangle {
                             width: update-label.preferred-width + 16px;
                             height: 24px;
-                            border-radius: 12px;
+                            border-radius: (12px) * Theme.rk;
                             border-width: 1px;
                             border-color: root.update-level == "critical" ? #e5534b88 : root.update-level == "major" ? #3fb95077 : #5ea5e844;
                             background: root.update-level == "critical"
@@ -4786,7 +4791,7 @@ export component AppWindow inherits Window {
                         Rectangle {
                             width: 36px;
                             height: 36px;
-                            border-radius: 18px;
+                            border-radius: (18px) * Theme.rk;
                             background: back-touch.has-hover ? Theme.hover : transparent;
                             back-touch := TouchArea {
                                 clicked => {
@@ -4804,7 +4809,7 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                         Rectangle {
                             height: 34px * Theme.scale;
-                            border-radius: 17px * Theme.scale;
+                            border-radius: (17px * Theme.scale) * Theme.rk;
                             background: Theme.input;
                             border-width: 1px;
                             border-color: search.has-focus ? Theme.accent : transparent;
@@ -5006,7 +5011,7 @@ export component AppWindow inherits Window {
             // No radial glows as in the WebView's --chat-bg: the software
             // renderer computes gradients per pixel on every frame, and the two
             // glows alone pushed a scrolling frame from under 16 ms to ~20 ms.
-            if !Theme.webk: Image {
+            if !Theme.webk && !Theme.best: Image {
                 width: parent.width;
                 height: parent.height;
                 source: @image-url("pattern.svg");
@@ -5041,7 +5046,7 @@ export component AppWindow inherits Window {
                         y: 0px;
                         width: parent.width - 2 * chat-col.bar-inset;
                         height: max(52px, 52px * Theme.scale);
-                        border-radius: Theme.webk ? 20px : 0px;
+                        border-radius: (Theme.webk ? 20px : 0px) * Theme.rk;
                         border-width: Theme.webk ? 1px : 0px;
                         border-color: #ffffff18;
                         background: Theme.raised;
@@ -5051,7 +5056,7 @@ export component AppWindow inherits Window {
                         y: (parent.height - self.height) / 2;
                         width: 36px;
                         height: 36px;
-                        border-radius: 18px;
+                        border-radius: (18px) * Theme.rk;
                         z: 5;
                         background: more-hdr-touch.has-hover ? Theme.hover : transparent;
                         more-hdr-touch := TouchArea {
@@ -5074,7 +5079,7 @@ export component AppWindow inherits Window {
                         y: (parent.height - self.height) / 2;
                         width: 36px;
                         height: 36px;
-                        border-radius: 18px;
+                        border-radius: (18px) * Theme.rk;
                         z: 5;
                         background: mag-touch.has-hover ? Theme.hover : transparent;
                         mag-touch := TouchArea {
@@ -5104,7 +5109,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 34px;
                                 height: 34px;
-                                border-radius: 17px;
+                                border-radius: (17px) * Theme.rk;
                                 background: compact-back-touch.has-hover ? Theme.hover : transparent;
                                 compact-back-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -5218,7 +5223,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 26px;
                                 height: 26px;
-                                border-radius: 13px;
+                                border-radius: (13px) * Theme.rk;
                                 background: Player.has-prev && audio-prev-touch.has-hover ? Theme.hover : transparent;
                                 audio-prev-touch := TouchArea {
                                     enabled: Player.has-prev;
@@ -5239,7 +5244,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 28px;
                                 height: 28px;
-                                border-radius: 14px;
+                                border-radius: (14px) * Theme.rk;
                                 background: audio-play-touch.has-hover ? Theme.hover : transparent;
                                 audio-play-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -5259,7 +5264,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 26px;
                                 height: 26px;
-                                border-radius: 13px;
+                                border-radius: (13px) * Theme.rk;
                                 background: Player.has-next && audio-next-touch.has-hover ? Theme.hover : transparent;
                                 audio-next-touch := TouchArea {
                                     enabled: Player.has-next;
@@ -5295,7 +5300,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 28px;
                                 height: 26px;
-                                border-radius: 13px;
+                                border-radius: (13px) * Theme.rk;
                                 background: audio-rep-touch.has-hover ? Theme.hover : transparent;
                                 audio-rep-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -5341,12 +5346,12 @@ export component AppWindow inherits Window {
                                             y: 7px;
                                             width: parent.width;
                                             height: 4px;
-                                            border-radius: 2px;
+                                            border-radius: (2px) * Theme.rk;
                                             background: Theme.input;
                                             Rectangle {
                                                 width: parent.width * Player.volume;
                                                 height: parent.height;
-                                                border-radius: 2px;
+                                                border-radius: (2px) * Theme.rk;
                                                 background: Theme.accent;
                                             }
                                         }
@@ -5355,7 +5360,7 @@ export component AppWindow inherits Window {
                                             y: 4px;
                                             width: 10px;
                                             height: 10px;
-                                            border-radius: 5px;
+                                            border-radius: (5px) * Theme.rk;
                                             background: Theme.accent;
                                         }
                                         TouchArea {
@@ -5384,7 +5389,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 26px;
                                 height: 26px;
-                                border-radius: 13px;
+                                border-radius: (13px) * Theme.rk;
                                 background: audio-stop-touch.has-hover ? Theme.hover : transparent;
                                 audio-stop-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -5417,7 +5422,7 @@ export component AppWindow inherits Window {
                         width: parent.width - 2 * chat-col.bar-inset;
                         height: 46px;
                         background: pinned-touch.has-hover ? Theme.hover : Theme.raised;
-                        border-radius: Theme.webk ? 16px : 0px;
+                        border-radius: (Theme.webk ? 16px : 0px) * Theme.rk;
                         border-width: Theme.webk ? 1px : 0px;
                         border-color: #ffffff12;
                         clip: Theme.webk;
@@ -5486,7 +5491,7 @@ export component AppWindow inherits Window {
                         spacing: 8px;
                         Rectangle {
                             horizontal-stretch: 1;
-                            border-radius: 17px;
+                            border-radius: (17px) * Theme.rk;
                             background: Theme.input;
                             border-width: 1px;
                             border-color: search-field.has-focus ? Theme.accent : transparent;
@@ -5526,7 +5531,7 @@ export component AppWindow inherits Window {
                         }
                         Rectangle {
                             width: 32px;
-                            border-radius: 16px;
+                            border-radius: (16px) * Theme.rk;
                             background: up-touch.has-hover ? Theme.hover : transparent;
                             up-touch := TouchArea {
                                 clicked => {
@@ -5541,7 +5546,7 @@ export component AppWindow inherits Window {
                         }
                         Rectangle {
                             width: 32px;
-                            border-radius: 16px;
+                            border-radius: (16px) * Theme.rk;
                             background: dn-touch.has-hover ? Theme.hover : transparent;
                             dn-touch := TouchArea {
                                 clicked => {
@@ -5556,7 +5561,7 @@ export component AppWindow inherits Window {
                         }
                         Rectangle {
                             width: 32px;
-                            border-radius: 16px;
+                            border-radius: (16px) * Theme.rk;
                             background: sx-touch.has-hover ? Theme.hover : transparent;
                             sx-touch := TouchArea {
                                 clicked => {
@@ -5789,7 +5794,7 @@ export component AppWindow inherits Window {
                         y: parent.height - 52px;
                         width: 40px;
                         height: 40px;
-                        border-radius: 20px;
+                        border-radius: (20px) * Theme.rk;
                         background: down-touch.has-hover ? Theme.hover : Theme.raised;
                         drop-shadow-blur: 6px;
                         drop-shadow-color: #00000060;
@@ -5818,7 +5823,7 @@ export component AppWindow inherits Window {
                         width: parent.width - 2 * chat-col.bar-inset;
                         height: parent.height;
                         background: join-touch.has-hover ? Theme.hover : Theme.raised;
-                        border-radius: Theme.webk ? 24px : 0px;
+                        border-radius: (Theme.webk ? 24px : 0px) * Theme.rk;
                         border-width: Theme.webk ? 1px : 0px;
                         border-color: #ffffff14;
                         clip: Theme.webk;
@@ -5852,7 +5857,7 @@ export component AppWindow inherits Window {
                         width: parent.width - 2 * chat-col.bar-inset;
                         height: parent.height;
                         background: mute-touch.has-hover ? Theme.hover : Theme.raised;
-                        border-radius: Theme.webk ? 24px : 0px;
+                        border-radius: (Theme.webk ? 24px : 0px) * Theme.rk;
                         border-width: Theme.webk ? 1px : 0px;
                         border-color: #ffffff14;
                         clip: Theme.webk;
@@ -5898,7 +5903,7 @@ export component AppWindow inherits Window {
                             spacing: 2px;
                             for cmd in bot-cmd-popup.items: Rectangle {
                                 height: 44px;
-                                border-radius: 8px;
+                                border-radius: (8px) * Theme.rk;
                                 background: cmd-touch.has-hover ? Theme.hover : transparent;
                                 cmd-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -5948,7 +5953,7 @@ export component AppWindow inherits Window {
                         y: 4px;
                         width: parent.card-w;
                         height: parent.height - 12px;
-                        border-radius: 20px;
+                        border-radius: (20px) * Theme.rk;
                         border-width: 1px;
                         border-color: #ffffff1c;
                         background: Theme.raised;
@@ -5965,8 +5970,8 @@ export component AppWindow inherits Window {
                             // Lazy sticker pack tabs at the top of the Stickers view.
                             if root.picker-tab == "stickers" && root.picker-packs.length > 0: Rectangle {
                                 height: 38px;
-                                border-top-left-radius: 20px;
-                                border-top-right-radius: 20px;
+                                border-top-left-radius: (20px) * Theme.rk;
+                                border-top-right-radius: (20px) * Theme.rk;
                                 background: Theme.raised;
                                 clip: true;
                                 pack-flick := Flickable {
@@ -5991,7 +5996,7 @@ export component AppWindow inherits Window {
                                             y: 6px;
                                             height: 26px;
                                             width: min(140px, pack-txt.preferred-width + 18px);
-                                            border-radius: 13px;
+                                            border-radius: (13px) * Theme.rk;
                                             background: pack.id == root.picker-pack-id ? #8774e12e : pack-touch.has-hover ? Theme.hover : transparent;
                                             pack-touch := TouchArea {
                                                 mouse-cursor: pointer;
@@ -6051,7 +6056,7 @@ export component AppWindow inherits Window {
                                                     : root.picker-tab == "stickers"
                                                         ? 80px
                                                         : 74px;
-                                                border-radius: root.picker-tab == "gifs" ? 10px : 10px;
+                                                border-radius: (root.picker-tab == "gifs" ? 10px : 10px) * Theme.rk;
                                                 background: p-item-touch.has-hover
                                                     ? #ffffff14
                                                     : (root.picker-tab == "gifs" ? Theme.input : transparent);
@@ -6085,7 +6090,7 @@ export component AppWindow inherits Window {
                                                     y: 5px;
                                                     width: 28px;
                                                     height: 16px;
-                                                    border-radius: 5px;
+                                                    border-radius: (5px) * Theme.rk;
                                                     background: #00000099;
                                                     Text {
                                                         text: "GIF";
@@ -6115,8 +6120,8 @@ export component AppWindow inherits Window {
                             }
                             Rectangle {
                                 height: 44px;
-                                border-bottom-left-radius: 20px;
-                                border-bottom-right-radius: 20px;
+                                border-bottom-left-radius: (20px) * Theme.rk;
+                                border-bottom-right-radius: (20px) * Theme.rk;
                                 background: Theme.raised;
                                 // Centered tab icons
                                 HorizontalLayout {
@@ -6126,7 +6131,7 @@ export component AppWindow inherits Window {
                                         width: 44px;
                                         height: 32px;
                                         y: 6px;
-                                        border-radius: 16px;
+                                        border-radius: (16px) * Theme.rk;
                                         background: root.picker-tab == "emoji" ? #8774e12e : picker-tab-emoji-touch.has-hover ? Theme.hover : transparent;
                                         picker-tab-emoji-touch := TouchArea {
                                             mouse-cursor: pointer;
@@ -6147,7 +6152,7 @@ export component AppWindow inherits Window {
                                         width: 44px;
                                         height: 32px;
                                         y: 6px;
-                                        border-radius: 16px;
+                                        border-radius: (16px) * Theme.rk;
                                         background: root.picker-tab == "stickers" ? #8774e12e : picker-tab-stickers-touch.has-hover ? Theme.hover : transparent;
                                         picker-tab-stickers-touch := TouchArea {
                                             mouse-cursor: pointer;
@@ -6168,7 +6173,7 @@ export component AppWindow inherits Window {
                                         width: 48px;
                                         height: 32px;
                                         y: 6px;
-                                        border-radius: 16px;
+                                        border-radius: (16px) * Theme.rk;
                                         background: root.picker-tab == "gifs" ? #8774e12e : picker-tab-gifs-touch.has-hover ? Theme.hover : transparent;
                                         picker-tab-gifs-touch := TouchArea {
                                             mouse-cursor: pointer;
@@ -6181,7 +6186,7 @@ export component AppWindow inherits Window {
                                             y: 7px;
                                             width: 30px;
                                             height: 18px;
-                                            border-radius: 5px;
+                                            border-radius: (5px) * Theme.rk;
                                             border-width: 1.6px;
                                             border-color: root.picker-tab == "gifs" ? Theme.accent : Theme.dim;
                                             Text {
@@ -6200,7 +6205,7 @@ export component AppWindow inherits Window {
                                     y: 7px;
                                     width: 30px;
                                     height: 30px;
-                                    border-radius: 15px;
+                                    border-radius: (15px) * Theme.rk;
                                     background: picker-close-touch.has-hover ? Theme.hover : transparent;
                                     picker-close-touch := TouchArea {
                                         mouse-cursor: pointer;
@@ -6243,7 +6248,7 @@ export component AppWindow inherits Window {
                         y: 0px;
                         width: parent.width - 2 * chat-col.bar-inset;
                         height: parent.height;
-                        border-radius: 28px;
+                        border-radius: (28px) * Theme.rk;
                         border-width: 1px;
                         border-color: #ffffff18;
                         background: Theme.raised;
@@ -6293,7 +6298,7 @@ export component AppWindow inherits Window {
 
                             Rectangle {
                                 width: 34px;
-                                border-radius: 17px;
+                                border-radius: (17px) * Theme.rk;
                                 background: bar-x.has-hover ? Theme.hover : transparent;
                                 bar-x := TouchArea {
                                     clicked => {
@@ -6322,7 +6327,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: menu-btn-row.preferred-width + 20px;
                                 height: 40px;
-                                border-radius: 20px;
+                                border-radius: (20px) * Theme.rk;
                                 background: root.bot-menu-open || bot-menu-touch.has-hover ? Theme.hover : Theme.input;
                                 bot-menu-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -6361,7 +6366,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 40px;
                                 height: 40px;
-                                border-radius: 20px;
+                                border-radius: (20px) * Theme.rk;
                                 background: clip-touch.has-hover && root.bar-mode != "edit" ? Theme.hover : transparent;
                                 opacity: root.bar-mode == "edit" ? 0.4 : 1;
                                 clip-touch := TouchArea {
@@ -6384,7 +6389,7 @@ export component AppWindow inherits Window {
                             horizontal-stretch: 1;
                             property <length> max-h: root.composer-expanded ? max(220px, root.height * 0.55) : root.composer-max-height;
                             height: root.composer-expanded ? self.max-h : max(40px, min(self.max-h, composer.preferred-height + 20px));
-                            border-radius: 20px;
+                            border-radius: (20px) * Theme.rk;
                             background: Theme.input;
                             border-width: 1px;
                             border-color: composer.has-focus ? Theme.accent : transparent;
@@ -6463,7 +6468,7 @@ export component AppWindow inherits Window {
                                 y: 7px;
                                 width: 22px;
                                 height: 22px;
-                                border-radius: 11px;
+                                border-radius: (11px) * Theme.rk;
                                 background: expand-touch.has-hover ? Theme.hover : transparent;
                                 expand-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -6486,7 +6491,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 40px;
                                 height: 40px;
-                                border-radius: 20px;
+                                border-radius: (20px) * Theme.rk;
                                 background: root.picker-open || emoji-btn-touch.has-hover ? Theme.hover : transparent;
                                 emoji-btn-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -6514,7 +6519,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 40px;
                                 height: 40px;
-                                border-radius: 20px;
+                                border-radius: (20px) * Theme.rk;
                                 property <bool> ready: composer.text != "";
                                 background: send-touch.has-hover && self.ready ? #74b3ee : Theme.accent;
                                 opacity: self.ready ? 1 : 0.5;
@@ -6549,7 +6554,7 @@ export component AppWindow inherits Window {
                 width: root.info-width;
                 height: parent.height;
                 background: Theme.webk ? #141414 : Theme.raised;
-                border-radius: Theme.webk ? 20px : 0px;
+                border-radius: (Theme.webk ? 20px : 0px) * Theme.rk;
                 border-width: Theme.webk ? 1px : (root.info-docked ? 0px : 1px);
                 border-color: #ffffff1c;
                 clip: true;
@@ -6583,7 +6588,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 36px;
                                 height: 36px;
-                                border-radius: 18px;
+                                border-radius: (18px) * Theme.rk;
                                 background: info-close-old.has-hover ? Theme.hover : transparent;
                                 info-close-old := TouchArea {
                                     mouse-cursor: pointer;
@@ -6646,20 +6651,20 @@ export component AppWindow inherits Window {
                         // Web K hero banner tinted with peer color + floating X/Info + 3 action tiles.
                         if Theme.webk: Rectangle {
                             height: 280px;
-                            border-top-left-radius: 20px;
-                            border-top-right-radius: 20px;
-                            border-bottom-left-radius: 18px;
-                            border-bottom-right-radius: 18px;
+                            border-top-left-radius: (20px) * Theme.rk;
+                            border-top-right-radius: (20px) * Theme.rk;
+                            border-bottom-left-radius: (18px) * Theme.rk;
+                            border-bottom-right-radius: (18px) * Theme.rk;
                             background: root.info-color;
                             clip: true;
                             // Flat dark scrim avoids RGB565 horizontal gradient banding in software renderer.
                             Rectangle {
                                 width: parent.width;
                                 height: parent.height;
-                                border-top-left-radius: 20px;
-                                border-top-right-radius: 20px;
-                                border-bottom-left-radius: 18px;
-                                border-bottom-right-radius: 18px;
+                                border-top-left-radius: (20px) * Theme.rk;
+                                border-top-right-radius: (20px) * Theme.rk;
+                                border-bottom-left-radius: (18px) * Theme.rk;
+                                border-bottom-right-radius: (18px) * Theme.rk;
                                 background: #00000060;
                             }
                             // Floating close X and title
@@ -6676,7 +6681,7 @@ export component AppWindow inherits Window {
                                     Rectangle {
                                         width: 36px;
                                         height: 36px;
-                                        border-radius: 18px;
+                                        border-radius: (18px) * Theme.rk;
                                         background: info-close-webk.has-hover ? #00000044 : transparent;
                                         info-close-webk := TouchArea {
                                             mouse-cursor: pointer;
@@ -6746,7 +6751,7 @@ export component AppWindow inherits Window {
                                 if root.info-can-mute: Rectangle {
                                     horizontal-stretch: 1;
                                     height: 56px;
-                                    border-radius: 14px;
+                                    border-radius: (14px) * Theme.rk;
                                     background: webk-mute-touch.has-hover ? #00000066 : #00000042;
                                     webk-mute-touch := TouchArea {
                                         mouse-cursor: pointer;
@@ -6777,7 +6782,7 @@ export component AppWindow inherits Window {
                                 Rectangle {
                                     horizontal-stretch: 1;
                                     height: 56px;
-                                    border-radius: 14px;
+                                    border-radius: (14px) * Theme.rk;
                                     background: webk-search-touch.has-hover ? #00000066 : #00000042;
                                     webk-search-touch := TouchArea {
                                         mouse-cursor: pointer;
@@ -6809,7 +6814,7 @@ export component AppWindow inherits Window {
                                 Rectangle {
                                     horizontal-stretch: 1;
                                     height: 56px;
-                                    border-radius: 14px;
+                                    border-radius: (14px) * Theme.rk;
                                     background: webk-more-touch.has-hover ? #00000066 : #00000042;
                                     webk-more-touch := TouchArea {
                                         mouse-cursor: pointer;
@@ -6944,7 +6949,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 background: Theme.webk ? Theme.raised : transparent;
-                                border-radius: Theme.webk ? 16px : 0px;
+                                border-radius: (Theme.webk ? 16px : 0px) * Theme.rk;
                                 clip: Theme.webk;
                                 VerticalLayout {
                                     padding-top: Theme.webk ? 4px : 0px;
@@ -6969,7 +6974,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 height: Theme.webk ? 42px : 36px;
-                                border-radius: Theme.webk ? 21px : 0px;
+                                border-radius: (Theme.webk ? 21px : 0px) * Theme.rk;
                                 background: Theme.webk ? Theme.raised : transparent;
                                 clip: Theme.webk;
                                 info-tabs-flick := Flickable {
@@ -6992,7 +6997,7 @@ export component AppWindow inherits Window {
                                             height: Theme.webk ? 34px : 30px;
                                             width: tab-txt.preferred-width + 22px;
                                             y: Theme.webk ? 4px : 3px;
-                                            border-radius: Theme.webk ? 17px : 15px;
+                                            border-radius: (Theme.webk ? 17px : 15px) * Theme.rk;
                                             background: tab.kind == root.info-media-kind
                                                 ? (Theme.webk ? #8774e12e : Theme.accent)
                                                 : tab-touch.has-hover
@@ -7044,7 +7049,7 @@ export component AppWindow inherits Window {
                                 property <length> cell: max(40px, (self.width - 2 * self.gap) / 3);
                                 property <int> rows: Math.ceil(root.info-media-items.length / 3);
                                 height: self.rows * self.cell + max(0, self.rows - 1) * self.gap;
-                                border-radius: Theme.webk ? 14px : 8px;
+                                border-radius: (Theme.webk ? 14px : 8px) * Theme.rk;
                                 background: transparent;
                                 clip: true;
                                 for item[idx] in root.info-media-items: Rectangle {
@@ -7067,7 +7072,7 @@ export component AppWindow inherits Window {
                                         y: 5px;
                                         width: dur-txt.preferred-width + 8px;
                                         height: 17px;
-                                        border-radius: 5px;
+                                        border-radius: (5px) * Theme.rk;
                                         background: #000000a6;
                                         dur-txt := Text {
                                             text: item.duration;
@@ -7093,7 +7098,7 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 horizontal-stretch: 1;
                                 background: Theme.webk ? Theme.raised : transparent;
-                                border-radius: Theme.webk ? 16px : 0px;
+                                border-radius: (Theme.webk ? 16px : 0px) * Theme.rk;
                                 clip: Theme.webk;
                                 VerticalLayout {
                                     padding-top: Theme.webk ? 4px : 0px;
@@ -7152,7 +7157,7 @@ export component AppWindow inherits Window {
             y: (parent.height - self.height) / 2;
             width: 3px;
             height: 44px;
-            border-radius: 1.5px;
+            border-radius: (1.5px) * Theme.rk;
             background: sidebar-drag.pressed ? Theme.accent : sidebar-drag.has-hover ? #ffffff44 : transparent;
         }
         sidebar-drag := TouchArea {
@@ -7320,7 +7325,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: drawer-bug-row.preferred-width + 12px;
                         height: 26px;
-                        border-radius: 6px;
+                        border-radius: (6px) * Theme.rk;
                         background: drawer-bug-touch.has-hover ? Theme.hover : transparent;
                         drawer-bug-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -7509,14 +7514,14 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 34px;
                         height: 18px;
-                        border-radius: 9px;
+                        border-radius: (9px) * Theme.rk;
                         background: root.proxy-enabled ? Theme.accent : Theme.input;
                         Rectangle {
                             x: root.proxy-enabled ? parent.width - self.width - 3px : 3px;
                             y: 3px;
                             width: 12px;
                             height: 12px;
-                            border-radius: 6px;
+                            border-radius: (6px) * Theme.rk;
                             background: root.proxy-enabled ? white : Theme.dim;
                         }
                     }
@@ -7561,14 +7566,14 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 34px;
                         height: 18px;
-                        border-radius: 9px;
+                        border-radius: (9px) * Theme.rk;
                         background: root.proxy-kind == "websocket" ? Theme.accent : Theme.input;
                         Rectangle {
                             x: root.proxy-kind == "websocket" ? parent.width - self.width - 3px : 3px;
                             y: 3px;
                             width: 12px;
                             height: 12px;
-                            border-radius: 6px;
+                            border-radius: (6px) * Theme.rk;
                             background: root.proxy-kind == "websocket" ? white : Theme.dim;
                         }
                     }
@@ -7586,7 +7591,7 @@ export component AppWindow inherits Window {
             ]: Rectangle {
                 height: 32px;
                 horizontal-stretch: 1;
-                border-radius: 16px;
+                border-radius: (16px) * Theme.rk;
                 border-width: 1px;
                 border-color: root.proxy-kind == kind.id ? Theme.accent : Theme.border;
                 background: root.proxy-kind == kind.id ? #2b527855 : transparent;
@@ -7695,7 +7700,7 @@ export component AppWindow inherits Window {
         }
         Rectangle {
             height: 34px;
-            border-radius: 17px;
+            border-radius: (17px) * Theme.rk;
             background: Theme.input;
             if forward-search.text == "": Text {
                 x: 14px;
@@ -7846,7 +7851,7 @@ export component AppWindow inherits Window {
             }
             for opt[idx] in root.poll-options: Rectangle {
                 height: 44px;
-                border-radius: 10px;
+                border-radius: (10px) * Theme.rk;
                 background: opt-touch.has-hover && !root.poll-closed ? Theme.hover : Theme.input;
                 border-width: 1px;
                 border-color: opt.correct ? #3fb950 : opt.chosen ? Theme.accent : transparent;
@@ -7891,7 +7896,7 @@ export component AppWindow inherits Window {
                 Rectangle {
                     width: poll-close-label.preferred-width + 28px;
                     height: 36px;
-                    border-radius: 10px;
+                    border-radius: (10px) * Theme.rk;
                     background: poll-close-touch.has-hover ? Theme.hover : Theme.input;
                     poll-close-touch := TouchArea {
                         mouse-cursor: pointer;
@@ -7936,7 +7941,7 @@ export component AppWindow inherits Window {
                         Rectangle {
                             width: 18px;
                             height: 18px;
-                            border-radius: 4px;
+                            border-radius: (4px) * Theme.rk;
                             border-width: 1.5px;
                             border-color: root.export-incremental ? Theme.accent : Theme.dim;
                             background: root.export-incremental ? Theme.accent : transparent;
@@ -7966,7 +7971,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 height: 44px;
-                border-radius: 10px;
+                border-radius: (10px) * Theme.rk;
                 background: exp-text-touch.has-hover ? Theme.hover : Theme.input;
                 exp-text-touch := TouchArea {
                     mouse-cursor: pointer;
@@ -7988,7 +7993,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 height: 44px;
-                border-radius: 10px;
+                border-radius: (10px) * Theme.rk;
                 background: exp-full-touch.has-hover ? Theme.hover : Theme.input;
                 exp-full-touch := TouchArea {
                     mouse-cursor: pointer;
@@ -8010,7 +8015,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 height: 44px;
-                border-radius: 10px;
+                border-radius: (10px) * Theme.rk;
                 background: exp-html-touch.has-hover ? Theme.hover : Theme.input;
                 exp-html-touch := TouchArea {
                     mouse-cursor: pointer;
@@ -8041,7 +8046,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 height: 36px;
-                border-radius: 8px;
+                border-radius: (8px) * Theme.rk;
                 background: exp-cancel-touch.has-hover ? Theme.hover : Theme.input;
                 exp-cancel-touch := TouchArea {
                     mouse-cursor: pointer;
@@ -8087,7 +8092,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 18px;
                         height: 18px;
-                        border-radius: 4px;
+                        border-radius: (4px) * Theme.rk;
                         border-width: 1.5px;
                         border-color: root.confirm-checked ? Theme.accent : Theme.dim;
                         background: root.confirm-checked ? Theme.accent : transparent;
@@ -8150,7 +8155,7 @@ export component AppWindow inherits Window {
                     padding-bottom: 4px;
                     Rectangle {
                         width: 48px;
-                        border-radius: 8px;
+                        border-radius: (8px) * Theme.rk;
                         background: Theme.input;
                         clip: true;
                         if item.has-thumb: Image {
@@ -8193,7 +8198,7 @@ export component AppWindow inherits Window {
                             alignment: center;
                             Rectangle {
                                 height: 32px;
-                                border-radius: 16px;
+                                border-radius: (16px) * Theme.rk;
                                 background: remove-touch.has-hover ? Theme.hover : transparent;
                                 remove-touch := TouchArea {
                                     mouse-cursor: pointer;
@@ -8227,7 +8232,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 18px;
                         height: 18px;
-                        border-radius: 4px;
+                        border-radius: (4px) * Theme.rk;
                         border-width: 1.5px;
                         border-color: root.send-compress ? Theme.accent : Theme.dim;
                         background: root.send-compress ? Theme.accent : transparent;
@@ -8253,7 +8258,7 @@ export component AppWindow inherits Window {
 
         Rectangle {
             height: 40px;
-            border-radius: 20px;
+            border-radius: (20px) * Theme.rk;
             background: Theme.input;
             if caption-field.text == "": Text {
                 x: 14px;
@@ -8319,7 +8324,7 @@ export component AppWindow inherits Window {
         height: 52px;
         x: (root.width - self.width) / 2;
         y: root.height - 160px;
-        border-radius: 12px;
+        border-radius: (12px) * Theme.rk;
         background: Theme.menu;
         drop-shadow-blur: 16px;
         drop-shadow-color: #00000080;
@@ -8339,12 +8344,12 @@ export component AppWindow inherits Window {
             y: 34px;
             width: parent.width - 62px;
             height: 4px;
-            border-radius: 2px;
+            border-radius: (2px) * Theme.rk;
             background: Theme.input;
             Rectangle {
                 x: 0px;
                 width: parent.width * max(0.02, min(1.0, root.sending-progress));
-                border-radius: 2px;
+                border-radius: (2px) * Theme.rk;
                 background: Theme.accent;
             }
         }
@@ -8354,7 +8359,7 @@ export component AppWindow inherits Window {
             y: 8px;
             width: 36px;
             height: 36px;
-            border-radius: 18px;
+            border-radius: (18px) * Theme.rk;
             background: abort-touch.has-hover ? Theme.hover : transparent;
             abort-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -8378,7 +8383,7 @@ export component AppWindow inherits Window {
             y: 16px;
             width: parent.width - 32px;
             height: parent.height - 32px;
-            border-radius: 16px;
+            border-radius: (16px) * Theme.rk;
             border-width: 2px;
             border-color: Theme.accent;
             Text {
@@ -8511,7 +8516,7 @@ export component AppWindow inherits Window {
             y: (parent.height - self.height) / 2;
             width: 44px;
             height: 44px;
-            border-radius: 22px;
+            border-radius: (22px) * Theme.rk;
             background: prev-touch.has-hover ? #ffffff38 : #ffffff22;
             prev-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -8532,7 +8537,7 @@ export component AppWindow inherits Window {
             y: (parent.height - self.height) / 2;
             width: 44px;
             height: 44px;
-            border-radius: 22px;
+            border-radius: (22px) * Theme.rk;
             background: next-touch.has-hover ? #ffffff38 : #ffffff22;
             next-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -8554,7 +8559,7 @@ export component AppWindow inherits Window {
             y: parent.height - 60px;
             width: min(680px, parent.width - 56px);
             height: 44px;
-            border-radius: 22px;
+            border-radius: (22px) * Theme.rk;
             background: #000000b3;
             TouchArea { }
             HorizontalLayout {
@@ -8565,7 +8570,7 @@ export component AppWindow inherits Window {
                     width: 32px;
                     height: 32px;
                     y: 6px;
-                    border-radius: 16px;
+                    border-radius: (16px) * Theme.rk;
                     background: play-touch.has-hover ? #ffffff22 : transparent;
                     play-touch := TouchArea {
                         mouse-cursor: pointer;
@@ -8609,7 +8614,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         y: (parent.height - self.height) / 2;
                         height: seek.has-hover ? 6px : 4px;
-                        border-radius: 3px;
+                        border-radius: (3px) * Theme.rk;
                         background: #ffffff40;
                     }
                     Rectangle {
@@ -8617,7 +8622,7 @@ export component AppWindow inherits Window {
                         y: (parent.height - self.height) / 2;
                         width: parent.width * root.viewer-progress;
                         height: seek.has-hover ? 6px : 4px;
-                        border-radius: 3px;
+                        border-radius: (3px) * Theme.rk;
                         background: white;
                     }
                 }
@@ -8626,7 +8631,7 @@ export component AppWindow inherits Window {
                     width: 32px;
                     height: 32px;
                     y: 6px;
-                    border-radius: 16px;
+                    border-radius: (16px) * Theme.rk;
                     background: sound-touch.has-hover ? #ffffff22 : transparent;
                     sound-touch := TouchArea {
                         mouse-cursor: pointer;
@@ -8648,7 +8653,7 @@ export component AppWindow inherits Window {
             y: (parent.height - self.height) / 2;
             width: status-text.preferred-width + 28px;
             height: 34px;
-            border-radius: 17px;
+            border-radius: (17px) * Theme.rk;
             background: #000000a0;
             status-text := Text {
                 x: 14px;
@@ -8665,7 +8670,7 @@ export component AppWindow inherits Window {
             y: 12px;
             width: save-text.preferred-width + 28px;
             height: 36px;
-            border-radius: 18px;
+            border-radius: (18px) * Theme.rk;
             background: save-touch.has-hover ? #ffffff38 : #ffffff22;
             save-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -8688,7 +8693,7 @@ export component AppWindow inherits Window {
             y: 10px;
             width: 40px;
             height: 40px;
-            border-radius: 20px;
+            border-radius: (20px) * Theme.rk;
             background: close-touch.has-hover ? #ffffff38 : #ffffff22;
             close-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -8726,7 +8731,7 @@ export component AppWindow inherits Window {
         x: max(4px, min(root.menu-x, root.width - self.width - 4px));
         y: max(4px, min(root.menu-y, root.height - self.height - 4px));
         background: Theme.menu;
-        border-radius: 10px;
+        border-radius: (10px) * Theme.rk;
         drop-shadow-blur: 24px;
         drop-shadow-color: #00000073;
         menu-column := VerticalLayout {
@@ -8737,7 +8742,7 @@ export component AppWindow inherits Window {
                 for emoji in root.menu-reactions: Rectangle {
                     width: 29px;
                     height: 32px;
-                    border-radius: 16px;
+                    border-radius: (16px) * Theme.rk;
                     background: emoji == root.menu-reaction-mine ? #3a6ea5 : quick-touch.has-hover ? Theme.hover : transparent;
                     quick-touch := TouchArea {
                         mouse-cursor: pointer;
@@ -8764,7 +8769,7 @@ export component AppWindow inherits Window {
                     background: Theme.hover;
                 }
                 if entry.id != "-": Rectangle {
-                    border-radius: 6px;
+                    border-radius: (6px) * Theme.rk;
                     background: item-touch.has-hover ? Theme.hover : transparent;
                     item-touch := TouchArea {
                         clicked => {
@@ -8811,7 +8816,7 @@ export component AppWindow inherits Window {
         x: (root.width - self.width) / 2;
         width: toast-text.preferred-width + 28px;
         height: 34px;
-        border-radius: 17px;
+        border-radius: (17px) * Theme.rk;
         background: Theme.menu;
         toast-text := Text {
             text: root.toast;

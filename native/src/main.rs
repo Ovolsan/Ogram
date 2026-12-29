@@ -990,7 +990,7 @@ fn fetch_avatar(peer: i64, photo_id: String, px: u32) {
             tokio::task::spawn_blocking(move || {
                 let picture = crate::pictures::open_image(path).ok()?;
                 let small = picture.resize_to_fill(px, px, image::imageops::FilterType::Triangle);
-                Some(circle(small.to_rgba8()))
+                Some(avatar_shape(small.to_rgba8()))
             })
             .await
             .ok()
@@ -1018,6 +1018,18 @@ fn fetch_avatar(peer: i64, photo_id: String, px: u32) {
 
 /// Cuts the square photo to a circle with a soft edge. The software renderer
 /// does not clip images to rounded corners, so the mask is in the pixels.
+/// Square avatars in the Best look (no rounded corners anywhere).
+static SQUARE_AVATARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_square_avatars(on: bool) {
+    SQUARE_AVATARS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// An avatar picture: square in the Best look, a circle otherwise.
+fn avatar_shape(pixels: image::RgbaImage) -> image::RgbaImage {
+    if SQUARE_AVATARS.load(std::sync::atomic::Ordering::Relaxed) { pixels } else { circle(pixels) }
+}
+
 fn circle(mut pixels: image::RgbaImage) -> image::RgbaImage {
     let size = pixels.width() as f32;
     let radius = size / 2.0;

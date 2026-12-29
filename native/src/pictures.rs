@@ -680,7 +680,7 @@ fn request(id: i32) {
             px_w: (cell.w * scale).ceil().max(1.0) as u32,
             px_h: (cell.h * scale).ceil().max(1.0) as u32,
             corners: cell.corners,
-            radius: RADIUS * scale,
+            radius: if app.settings.best_theme { 0.0 } else { RADIUS * scale },
             sticker: layout.sticker,
             round: layout.round,
         })

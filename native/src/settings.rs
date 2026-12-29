@@ -58,6 +58,10 @@ pub struct Settings {
     /// Telegram Web K look (graphite panels + lavender-purple accent).
     #[serde(rename = "webkTheme")]
     pub webk_theme: bool,
+    /// The look of Best-keyboard, Best-Inventory and HTML Note (dark panels,
+    /// one blue accent, no rounded corners); wins over Web K.
+    #[serde(rename = "bestTheme")]
+    pub best_theme: bool,
     /// "small", "normal" or "large" message text.
     #[serde(rename = "textSize")]
     pub text_size: String,
@@ -129,6 +133,7 @@ impl Default for Settings {
             autostart: false,
             light_theme: false,
             webk_theme: true,
+            best_theme: true,
             text_size: "normal".to_owned(),
             auto_update: true,
             update_checked: 0,
@@ -188,6 +193,7 @@ impl Settings {
             "autostart" => &mut self.autostart,
             "lightTheme" => &mut self.light_theme,
             "webkTheme" => &mut self.webk_theme,
+            "bestTheme" => &mut self.best_theme,
             "autoUpdate" => &mut self.auto_update,
             "compactMode" => &mut self.compact_mode,
             "bmWide" => &mut self.bm_wide,
@@ -213,6 +219,7 @@ impl Settings {
             ("muteAll", tr!("Turn off all notifications"), tr!("System notifications about new messages are not shown.")),
             ("autostart", tr!("Start with the system"), tr!("Oxigram starts when you sign in to the system and waits in the tray; the window does not open.")),
             ("lightTheme", tr!("Light theme"), tr!("A light look instead of the dark one.")),
+            ("bestTheme", tr!("Best theme"), tr!("As in Best keyboard, Best Inventory and HTML Note: dark panels, one blue accent, thin lines between panels, no rounded corners.")),
             ("webkTheme", tr!("Telegram Web K theme"), tr!("Dark graphite look with purple accent inspired by Telegram Web K.")),
             ("autoUpdate", tr!("Check for updates automatically"), tr!("Once a day, one request to GitHub, through the proxy if one is set.")),
             ("compactMode", tr!("Compact mode"), tr!("Single-column layout: shows either the chat list or the open chat. Good for small screens and handhelds.")),
@@ -240,7 +247,7 @@ impl Settings {
 fn group(key: &str) -> &'static str {
     match key {
         "muteAll" => "notifications",
-        "gpuRender" | "autostart" | "lightTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
+        "gpuRender" | "autostart" | "lightTheme" | "bestTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
         "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => "best",
         _ => "data",
     }
@@ -338,7 +345,7 @@ pub fn wire(window: &AppWindow) {
             "muteAll" => crate::notify::set_mute_all(on),
             "autostart" => crate::autostart::set(on),
             "prefetchChats" if on => crate::prefetch_top(),
-            "lightTheme" | "webkTheme" => {
+            "lightTheme" | "webkTheme" | "bestTheme" => {
                 if let Some(ui) = ui() {
                     apply_look(&ui);
                 }
@@ -393,10 +400,11 @@ fn size_label(size: &str) -> String {
 /// Puts the theme and the text size from the settings on screen.
 pub fn apply_look(ui: &AppWindow) {
     use slint::ComponentHandle;
-    let Some((light, webk, size, ui_scale, compact, sidebar_width, bm_wide, bm_percent)) = with_app(|app| {
+    let Some((light, webk, best, size, ui_scale, compact, sidebar_width, bm_wide, bm_percent)) = with_app(|app| {
         (
             app.settings.light_theme,
             app.settings.webk_theme,
+            app.settings.best_theme,
             app.settings.text_size.clone(),
             app.settings.ui_scale,
             app.settings.compact_mode,
@@ -409,13 +417,16 @@ pub fn apply_look(ui: &AppWindow) {
     };
     let theme = ui.global::<crate::Theme>();
     theme.set_light(light);
-    theme.set_webk(webk);
+    // The Best look keeps the docked panels of the classic layout.
+    theme.set_webk(webk && !best);
+    theme.set_best(best);
+    crate::set_square_avatars(best);
     theme.set_scale(ui_scale.unwrap_or_else(|| scale(&size)));
     ui.set_text_size_label(size_label(&size).into());
     ui.set_compact_mode(compact);
     ui.set_bm_wide(bm_wide);
     ui.set_bm_media_percent(normalize_percent(bm_percent as f32) as i32);
-    let default_sidebar = if webk { 344 } else { 378 };
+    let default_sidebar = if webk && !best { 344 } else if best { 320 } else { 378 };
     ui.set_sidebar_width(sidebar_width.unwrap_or(default_sidebar).clamp(76, 480) as f32);
 }
 

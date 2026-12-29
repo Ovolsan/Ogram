@@ -2439,3 +2439,9 @@ msgstr "Розмір медіа"
 
 msgid "The widest a single photo, video or GIF may be, or each album tile when they fill the free space. Captions stay wide."
 msgstr "Найбільша ширина одиночного фото, відео чи GIF, а під час заповнення вільного місця — кожної плитки альбому. Підписи лишаються широкими."
+
+msgid "Best theme"
+msgstr "Оформлення Best"
+
+msgid "As in Best keyboard, Best Inventory and HTML Note: dark panels, one blue accent, thin lines between panels, no rounded corners."
+msgstr "Як у Best keyboard, Best Inventory та HTML Note: темні панелі, один синій акцент, тонкі лінії між панелями, без заокруглень."

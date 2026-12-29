@@ -139,7 +139,7 @@ fn load_me_photo(id: i64, photo_id: String, window: &AppWindow) {
             tokio::task::spawn_blocking(move || {
                 let picture = crate::pictures::open_image(path).ok()?;
                 let small = picture.resize_to_fill(px, px, image::imageops::FilterType::Triangle);
-                Some(crate::circle(small.to_rgba8()))
+                Some(crate::avatar_shape(small.to_rgba8()))
             })
             .await
             .ok()
