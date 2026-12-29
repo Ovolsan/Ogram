@@ -767,7 +767,7 @@ component FolderTabs inherits Rectangle {
         width: parent.width;
         height: parent.height;
         content-width: max(row.preferred-width, self.width);
-        interactive: false;
+        // Drag to scroll by finger and pen; the mouse keeps the wheel.
         TouchArea {
             width: parent.content-width;
             scroll-event(event) => {
@@ -1760,9 +1760,16 @@ component MessageView inherits VerticalLayout {
                 width: parent.width;
                 height: parent.height;
                 mouse-cursor: root.m.has-spoiler && !root.m.spoiler-revealed ? pointer : default;
+                // Selection mode picks on release: a finger that starts a
+                // scroll on a bubble does not pick it.
+                clicked => {
+                    if (root.select-mode) {
+                        root.pick(root.m.id);
+                    }
+                }
                 pointer-event(event) => {
                     if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down && root.select-mode) {
-                        root.pick(root.m.id);
+                        // Picked in `clicked`.
                     } else if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down && !root.selecting) {
                         root.stop-select();
                         if (root.m.has-spoiler && !root.m.spoiler-revealed) {
@@ -2839,7 +2846,7 @@ component Modal inherits Rectangle {
             width: parent.width;
             height: parent.height;
             content-height: body.preferred-height;
-            interactive: false;
+            // Drag to scroll by finger and pen; the mouse keeps the wheel.
             TouchArea {
                 width: parent.width;
                 height: body.preferred-height;
@@ -3217,7 +3224,7 @@ component SettingsPanel inherits Rectangle {
         width: parent.width;
         height: parent.height - 56px;
         content-height: body.preferred-height;
-        interactive: false;
+        // Drag to scroll by finger and pen; the mouse keeps the wheel.
         TouchArea {
             width: parent.width;
             height: max(body.preferred-height, flick.height);
@@ -5966,7 +5973,7 @@ export component AppWindow inherits Window {
                                     width: parent.width;
                                     height: parent.height;
                                     content-width: max(pack-row.preferred-width, self.width);
-                                    interactive: false;
+                                    // Drag to scroll by finger and pen; the mouse keeps the wheel.
                                     TouchArea {
                                         width: parent.content-width;
                                         height: parent.height;
@@ -6615,7 +6622,7 @@ export component AppWindow inherits Window {
                     width: parent.width;
                     height: Theme.webk ? parent.height : parent.height - 52px;
                     content-height: info-body.preferred-height;
-                    interactive: false;
+                    // Drag to scroll by finger and pen; the mouse keeps the wheel.
                     // The wheel scrolls by hand: the touch area under the content
                     // takes it wherever the content itself does not.
                     TouchArea {

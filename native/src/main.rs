@@ -48,6 +48,7 @@ mod typing;
 mod update;
 #[cfg(test)]
 mod layout_shot;
+mod touch;
 mod video;
 
 use std::cell::RefCell;
@@ -255,6 +256,8 @@ fn select_renderer() {
     }
     let select = |renderer: &str| {
         slint::BackendSelector::new()
+            // Finger and pen fixes for Windows (see touch.rs).
+            .with_winit_event_loop_builder(touch::event_loop_builder())
             .backend_name("winit".into())
             .renderer_name(renderer.into())
             .select()
@@ -532,6 +535,7 @@ fn main() {
     // Shown before the tray hooks the window's events; the loop outlives the
     // window so the app can sit in the tray.
     ui.show().expect("window");
+    touch::init(&ui);
     let _tray_timer = tray::init(&ui);
     single::listen(&ui);
     autostart::sync(with_app(|app| app.settings.autostart).unwrap_or(false));

@@ -232,7 +232,12 @@ pub fn init(ui: &AppWindow) -> slint::Timer {
         // Hidden, not destroyed: the event loop keeps running for the tray.
         slint::CloseRequestResponse::HideWindow
     });
-    ui.window().on_winit_window_event(|_, event| {
+    ui.window().on_winit_window_event(|window, event| {
+        // Long press = context menu (finger and pen).
+        if let winit::event::WindowEvent::Touch(_) = event {
+            crate::passcode::touch();
+            return crate::touch::on_event(window, event);
+        }
         match event {
             winit::event::WindowEvent::Focused(on) => {
                 notify::set_focused(*on);

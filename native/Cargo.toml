@@ -68,6 +68,8 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell",
     # ShellExecuteW's show flag (opening downloaded files).
     "Win32_UI_WindowsAndMessaging",
+    # Pen barrel button (touch.rs).
+    "Win32_UI_Input_Pointer",
 ] }
 # `#[implement]` for the engine's notification callback.
 windows-core = "0.62"
