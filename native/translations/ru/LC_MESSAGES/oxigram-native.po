@@ -1,5 +1,5 @@
-# Russian translation of Oxigram.
-# To translate Oxigram: copy this file to translations/<lang>/LC_MESSAGES/,
+# Russian translation of Ogram.
+# To translate Ogram: copy this file to translations/<lang>/LC_MESSAGES/,
 # translate each msgstr, set Language and Plural-Forms, and open an issue.
 msgid ""
 msgstr ""
@@ -238,8 +238,8 @@ msgstr "Пользователь вас заблокировал."
 msgid "This sign-in step is no longer valid. Start signing in again."
 msgstr "Этот шаг входа уже неактуален. Начните вход заново."
 
-msgid "Oxigram is already running with this account. Close the other window (and the tray icon)."
-msgstr "Oxigram уже запущен с этим аккаунтом. Закройте другое окно (и значок в трее)."
+msgid "Ogram is already running with this account. Close the other window (and the tray icon)."
+msgstr "Ogram уже запущен с этим аккаунтом. Закройте другое окно (и значок в трее)."
 
 msgid "You: "
 msgstr "Вы: "
@@ -277,14 +277,14 @@ msgstr "Код подтверждения"
 msgid "Cloud password"
 msgstr "Облачный пароль"
 
-msgid "Oxigram is locked"
-msgstr "Oxigram заблокирован"
+msgid "Ogram is locked"
+msgstr "Ogram заблокирован"
 
 msgid "Connecting…"
 msgstr "Подключение…"
 
-msgid "Oxigram works only with your own keys. Get an api_id and api_hash at my.telegram.org → API development tools."
-msgstr "Oxigram работает только с вашими ключами. Получите api_id и api_hash на my.telegram.org → API development tools."
+msgid "Ogram works only with your own keys. Get an api_id and api_hash at my.telegram.org → API development tools."
+msgstr "Ogram работает только с вашими ключами. Получите api_id и api_hash на my.telegram.org → API development tools."
 
 msgid "32 characters"
 msgstr "32 символа"
@@ -373,8 +373,8 @@ msgstr "Вкл."
 msgid "Off"
 msgstr "Выкл."
 
-msgid "Oxigram data on this computer is encrypted. It can't be read without the code; when locked, Oxigram disconnects from Telegram."
-msgstr "Данные Oxigram на этом компьютере зашифрованы. Без кода их не прочитать; при блокировке Oxigram отключается от Telegram."
+msgid "Ogram data on this computer is encrypted. It can't be read without the code; when locked, Ogram disconnects from Telegram."
+msgstr "Данные Ogram на этом компьютере зашифрованы. Без кода их не прочитать; при блокировке Ogram отключается от Telegram."
 
 msgid "The passcode encrypts the session, API keys and chat cache on this computer (Argon2id and ChaCha20-Poly1305). The code is stored only by you: a forgotten code can't be recovered."
 msgstr "Код-пароль шифрует сессию, ключи API и кэш чатов на этом компьютере (Argon2id и ChaCha20-Poly1305). Код хранится только у вас: забытый код не восстановить."
@@ -1330,8 +1330,8 @@ msgstr "Отправка отменена"
 msgid "The file is empty."
 msgstr "Файл пустой."
 
-msgid "The file is too big: Oxigram sends files up to 512 MB."
-msgstr "Файл слишком большой: Oxigram отправляет файлы до 512 МБ."
+msgid "The file is too big: Ogram sends files up to 512 MB."
+msgstr "Файл слишком большой: Ogram отправляет файлы до 512 МБ."
 
 msgid "Could not read the file. It may have been deleted or be in use by another program."
 msgstr "Не удалось прочитать файл. Возможно, он удалён или занят другой программой."
@@ -1786,8 +1786,8 @@ msgstr "Откройте пакет и установите его"
 msgid "Package downloaded: {}"
 msgstr "Пакет скачан: {}"
 
-msgid "Drag Oxigram to Applications, then restart"
-msgstr "Перетащите Oxigram в «Программы», затем перезапустите"
+msgid "Drag Ogram to Applications, then restart"
+msgstr "Перетащите Ogram в «Программы», затем перезапустите"
 
 msgid "Image downloaded: {}"
 msgstr "Образ скачан: {}"
@@ -1924,8 +1924,8 @@ msgstr "Системные уведомления о новых сообщени
 msgid "Start with the system"
 msgstr "Запускать вместе с системой"
 
-msgid "Oxigram starts when you sign in to the system and waits in the tray; the window does not open."
-msgstr "Oxigram стартует при входе в систему и ждёт в трее, окно не открывается."
+msgid "Ogram starts when you sign in to the system and waits in the tray; the window does not open."
+msgstr "Ogram стартует при входе в систему и ждёт в трее, окно не открывается."
 
 msgid "Light theme"
 msgstr "Светлая тема"
@@ -1945,8 +1945,8 @@ msgstr "Мелкий"
 msgid "Large"
 msgstr "Крупный"
 
-msgid "It cannot be recovered: the encrypted Oxigram data on this computer will be deleted, and you will have to enter the API keys and sign in again. Your Telegram account and chats are not affected; this sign-in stays in the list of active sessions until you end it from another device."
-msgstr "Его нельзя восстановить: зашифрованные данные Oxigram на этом компьютере будут удалены, и придётся заново ввести ключи API и войти. Аккаунт и переписка в Telegram не пострадают; этот вход останется в списке активных сеансов, пока его не завершить с другого устройства."
+msgid "It cannot be recovered: the encrypted Ogram data on this computer will be deleted, and you will have to enter the API keys and sign in again. Your Telegram account and chats are not affected; this sign-in stays in the list of active sessions until you end it from another device."
+msgstr "Его нельзя восстановить: зашифрованные данные Ogram на этом компьютере будут удалены, и придётся заново ввести ключи API и войти. Аккаунт и переписка в Telegram не пострадают; этот вход останется в списке активных сеансов, пока его не завершить с другого устройства."
 
 msgid "after {} min"
 msgstr "через {} мин"
@@ -2038,8 +2038,8 @@ msgstr "Выключить все уведомления"
 msgid "{} unread"
 msgstr "{} непрочитанных"
 
-msgid "Open Oxigram"
-msgstr "Открыть Oxigram"
+msgid "Open Ogram"
+msgstr "Открыть Ogram"
 
 msgid "Lock"
 msgstr "Заблокировать"
@@ -2445,3 +2445,102 @@ msgstr "Оформление Best"
 
 msgid "As in Best keyboard, Best Inventory and HTML Note: dark panels, one blue accent, thin lines between panels, no rounded corners."
 msgstr "Как в Best keyboard, Best Inventory и HTML Note: тёмные панели, один синий акцент, тонкие линии между панелями, без скруглений."
+
+msgid "Based on Oxigram, MIT license © Timon2306"
+msgstr "Основано на Oxigram, лицензия MIT © Timon2306"
+
+msgid "After each sent message Ogram tells Telegram you went offline, so «online» is not shown."
+msgstr "После каждого отправленного сообщения Ogram сообщает Telegram, что вы вышли из сети, поэтому «в сети» не показывается."
+
+msgid "Avatars, sender names above media, album layout and media size."
+msgstr "Аватары, имя отправителя над медиа, раскладка альбомов и размер медиа."
+
+msgid "Do not mark chats read"
+msgstr "Не отмечать чаты прочитанными"
+
+msgid "Finger and pen"
+msgstr "Палец и перо"
+
+msgid "Ghost mode: reading and being online without others knowing."
+msgstr "Режим призрака: читать и быть в сети незаметно для других."
+
+msgid "Grey functions"
+msgstr "Серые функции"
+
+msgid "Long press opens menus, the pen button is a right click, a finger scrolls every list. The press-and-hold circle of Windows is turned off after a restart."
+msgstr "Долгое нажатие открывает меню, кнопка пера работает как правый щелчок, пальцем прокручиваются все списки. Круг долгого нажатия Windows отключается после перезапуска."
+
+msgid "Modules"
+msgstr "Модули"
+
+msgid "No messages since this day"
+msgstr "С этого дня сообщений нет"
+
+msgid "Opening a chat does not send «read»: the sender keeps one check mark. «Mark as read» in the chat menu still works."
+msgstr "Открытие чата не отправляет «прочитано»: у отправителя остаётся одна галочка. «Отметить как прочитанное» в меню чата по-прежнему работает."
+
+msgid "Skip"
+msgstr "Пропустить"
+
+msgid "Stay offline"
+msgstr "Оставаться не в сети"
+
+msgid "Version {} skipped"
+msgstr "Версия {} пропущена"
+
+msgid "January"
+msgstr "Январь"
+
+msgid "February"
+msgstr "Февраль"
+
+msgid "March"
+msgstr "Март"
+
+msgid "April"
+msgstr "Апрель"
+
+msgid "May"
+msgstr "Май"
+
+msgid "June"
+msgstr "Июнь"
+
+msgid "July"
+msgstr "Июль"
+
+msgid "August"
+msgstr "Август"
+
+msgid "September"
+msgstr "Сентябрь"
+
+msgid "October"
+msgstr "Октябрь"
+
+msgid "November"
+msgstr "Ноябрь"
+
+msgid "December"
+msgstr "Декабрь"
+
+msgid "Mo"
+msgstr "Пн"
+
+msgid "Tu"
+msgstr "Вт"
+
+msgid "We"
+msgstr "Ср"
+
+msgid "Th"
+msgstr "Чт"
+
+msgid "Fr"
+msgstr "Пт"
+
+msgid "Sa"
+msgstr "Сб"
+
+msgid "Su"
+msgstr "Вс"

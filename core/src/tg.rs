@@ -547,7 +547,7 @@ impl Telegram {
             }
             Err(std::fs::TryLockError::WouldBlock) => Err(UiError::new(
                 "ALREADY_RUNNING",
-                "Oxigram is already running with this account",
+                "Ogram is already running with this account",
             )),
             Err(std::fs::TryLockError::Error(err)) => Err(err.into()),
         }

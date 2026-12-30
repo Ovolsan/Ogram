@@ -3,7 +3,7 @@
 //! installer, checked against the release's SHA256SUMS.txt.
 //!
 //! Nothing else is sent: no telemetry, no identifiers, the User-Agent is
-//! "Oxigram/<version>". The request goes through the user's proxy when one
+//! "Ogram/<version>". The request goes through the user's proxy when one
 //! is set (SOCKS5 or HTTP); the WebSocket bypass only reaches Telegram, so
 //! then GitHub is asked directly.
 
@@ -282,7 +282,7 @@ async fn open(proxy: &ProxyConfig, url: &str) -> Result<(Box<dyn Stream>, Option
         let name = ServerName::try_from(host.clone()).map_err(|e| UiError::new("UPDATE_FAILED", e.to_string()))?;
         let mut tls = TlsConnector::from(crate::proxy_ws::tls_config()).connect(name, tcp).await?;
         let request = format!(
-            "GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Oxigram/{}\r\nAccept: application/vnd.github+json, application/octet-stream, */*\r\nConnection: close\r\n\r\n",
+            "GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Ogram/{}\r\nAccept: application/vnd.github+json, application/octet-stream, */*\r\nConnection: close\r\n\r\n",
             env!("CARGO_PKG_VERSION")
         );
         tls.write_all(request.as_bytes()).await?;

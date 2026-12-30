@@ -25,6 +25,7 @@ thread_local! {
 
 pub fn wire(window: &AppWindow) {
     window.on_update_check(|| check(true));
+    window.on_update_skip(skip);
     window.on_update_install(install);
     window.on_update_notes(|| {
         if let Some(page) = FOUND.with(|f| f.borrow().as_ref().map(|r| r.page.clone())) {
@@ -84,6 +85,7 @@ fn check(manual: bool) {
                 ui.set_update_busy(false);
             }
             match result {
+                Ok(Some(release)) if !manual && skipped(&release.version) => {}
                 Ok(Some(release)) => {
                     ui.set_update_version(release.version.clone().into());
                     ui.set_update_level(release.level.clone().into());
@@ -101,6 +103,23 @@ fn check(manual: bool) {
             }
         },
     );
+}
+
+fn skipped(version: &str) -> bool {
+    with_app(|app| app.settings.update_skip == version).unwrap_or(false)
+}
+
+/// "Пропустить версию": hides the badge and the dot until a newer one.
+fn skip() {
+    let Some(release) = FOUND.with(|f| f.borrow_mut().take()) else { return };
+    with_app(|app| {
+        app.settings.update_skip = release.version.clone();
+        app.settings.save();
+    });
+    if let Some(ui) = ui() {
+        ui.set_update_version("".into());
+        ui.set_update_status(tr!("Version {} skipped", release.version).into());
+    }
 }
 
 /// "Обновить": download, check, then hand over to the installer.
@@ -170,7 +189,7 @@ fn install() {
 fn hand_over(path: &Path) {
     #[cfg(windows)]
     {
-        // The NSIS installer replaces the program; Oxigram quits so its exe
+        // The NSIS installer replaces the program; Ogram quits so its exe
         // is free, and the installer starts it again at the end.
         if open_file(path) {
             status(&tr!("Starting the installer…"));
@@ -198,7 +217,7 @@ fn hand_over(path: &Path) {
     #[cfg(target_os = "macos")]
     {
         if open_file(path) {
-            status(&tr!("Drag Oxigram to Applications, then restart"));
+            status(&tr!("Drag Ogram to Applications, then restart"));
         } else {
             status(&tr!("Image downloaded: {}", path.display()));
         }

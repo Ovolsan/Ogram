@@ -380,6 +380,9 @@ fn send_text_with_mode(text: SharedString, mode: chats::SendMode) {
             run(
                 async move { chats::send_message_with(tg(), peer, &text, reply_to, mode).await },
                 move |sent| {
+                    if sent.is_ok() {
+                        crate::ghost::after_send();
+                    }
                     with_app(|app| match sent {
                         Ok(Some(row)) => {
                             app.add_message(row);

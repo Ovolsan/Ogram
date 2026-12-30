@@ -40,8 +40,8 @@ fn mute_label(mute: bool) -> String {
 
 fn tooltip(unread: i32) -> String {
     match unread {
-        n if n > 0 => format!("Oxigram — {}", tr!("{} unread", n)),
-        _ => "Oxigram".to_owned(),
+        n if n > 0 => format!("Ogram — {}", tr!("{} unread", n)),
+        _ => "Ogram".to_owned(),
     }
 }
 
@@ -59,7 +59,7 @@ impl Tray {
         let (w, h) = image.dimensions();
         let icon = Icon::from_rgba(image.into_raw(), w, h).ok()?;
         let label = notify::mute_all();
-        let open = MenuItem::with_id("open", tr!("Open Oxigram"), true, None);
+        let open = MenuItem::with_id("open", tr!("Open Ogram"), true, None);
         let mute = MenuItem::with_id("mute", mute_label(label), true, None);
         let lock = MenuItem::with_id("lock", tr!("Lock"), true, None);
         let quit = MenuItem::with_id("quit", tr!("Quit"), true, None);
@@ -67,13 +67,13 @@ impl Tray {
         menu.append_items(&[&open, &mute, &lock, &PredefinedMenuItem::separator(), &quit]).ok()?;
         let icon = TrayIconBuilder::new()
             .with_icon(icon)
-            .with_tooltip("Oxigram")
+            .with_tooltip("Ogram")
             .with_menu(Box::new(menu))
             // Left click opens the window; the menu is for the right button.
             .with_menu_on_left_click(false)
             .build()
             .ok()?;
-        Some(Self { icon, mute, label, tip: "Oxigram".into() })
+        Some(Self { icon, mute, label, tip: "Ogram".into() })
     }
 
     /// Brings label and tooltip in line with the shared state.
@@ -262,9 +262,16 @@ pub fn init(ui: &AppWindow) -> slint::Timer {
                     }
                 }
             }
-            winit::event::WindowEvent::KeyboardInput { .. }
-            | winit::event::WindowEvent::MouseWheel { .. }
-            | winit::event::WindowEvent::CursorMoved { .. } => crate::passcode::touch(),
+            winit::event::WindowEvent::KeyboardInput { .. } | winit::event::WindowEvent::MouseWheel { .. } => {
+                crate::passcode::touch()
+            }
+            // A real mouse (messages Windows makes up from a touch are dropped
+            // in touch.rs): lists stop panning by drag, text can be selected.
+            winit::event::WindowEvent::CursorMoved { .. } => {
+                crate::passcode::touch();
+                crate::touch::set_touch_input(false);
+            }
+            winit::event::WindowEvent::Resized(_) => crate::frame::on_resized(window),
             _ => {}
         }
         slint::winit_030::EventResult::Propagate
@@ -326,7 +333,7 @@ mod tests {
     fn labels_follow_state() {
         assert_eq!(mute_label(false), "Turn Off All Notifications");
         assert_eq!(mute_label(true), "Turn On All Notifications");
-        assert_eq!(tooltip(0), "Oxigram");
+        assert_eq!(tooltip(0), "Ogram");
         assert!(tooltip(3).contains('3'));
     }
 

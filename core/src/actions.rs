@@ -94,6 +94,14 @@ pub async fn delete_chat(tg: &Telegram, peer_id: i64) -> Result<(), UiError> {
     Ok(())
 }
 
+/// Marks the account offline ("был(а) недавно"), as the grey functions do
+/// after each message so that "в сети" is not shown.
+pub async fn set_offline(tg: &Telegram) -> Result<(), UiError> {
+    let handles = tg.handles().await?;
+    handles.client.invoke(&tl::functions::account::UpdateStatus { offline: true }).await?;
+    Ok(())
+}
+
 /// Tells the other side the user is typing, as official clients do. Telegram
 /// shows it for about six seconds; the window repeats it while typing.
 pub async fn set_typing(tg: &Telegram, peer_id: i64) -> Result<(), UiError> {

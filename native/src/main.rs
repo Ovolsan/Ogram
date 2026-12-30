@@ -48,6 +48,9 @@ mod typing;
 mod update;
 #[cfg(test)]
 mod layout_shot;
+mod calendar;
+mod frame;
+mod ghost;
 mod touch;
 mod video;
 
@@ -71,7 +74,10 @@ slint::include_modules!();
 /// Same folders as the Tauri build (its bundle identifier), so both share the
 /// keys, the session and the cache. The lock in `oxigram-core` keeps them
 /// from running at the same time.
-const APP_ID: &str = "app.oxigram.desktop";
+const APP_ID: &str = "app.ogram.desktop";
+/// The folder name of the build this one came from: its keys, session and
+/// settings are copied once, so renaming to Ogram keeps the sign-in.
+const OLD_APP_ID: &str = "app.oxigram.desktop";
 const HISTORY_PAGE: usize = 50;
 const TITLE_EVERY: Duration = Duration::from_secs(3);
 /// Messages closer than this (seconds) from one sender form one run.
@@ -279,6 +285,39 @@ fn portable_home() -> Option<std::path::PathBuf> {
     marked.then(|| dir.to_path_buf())
 }
 
+/// Copies `root/OLD_APP_ID` to `root/APP_ID` once, when only the old one
+/// exists. The old folder stays, so the old build keeps working too.
+fn migrate_from_old_id(root: &std::path::Path) {
+    let old = root.join(OLD_APP_ID);
+    let new = root.join(APP_ID);
+    if new.exists() || !old.is_dir() {
+        return;
+    }
+    if let Err(err) = copy_tree(&old, &new) {
+        eprintln!("could not copy {}: {err}", old.display());
+        let _ = std::fs::remove_dir_all(&new);
+    }
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            // The media cache is big and comes back by itself.
+            if entry.file_name() == "media" {
+                continue;
+            }
+            copy_tree(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     // A portable copy keeps everything next to its executable; OXIGRAM_HOME
     // does the same for tests and measurements that never touch the real
@@ -292,6 +331,9 @@ fn main() {
         eprintln!("no per-user folders on this system");
         return;
     };
+    for root in [&config, &data] {
+        migrate_from_old_id(root);
+    }
     // One copy per profile: a second launch wakes the first and leaves.
     if matches!(single::claim(&config.join(APP_ID)), single::Role::Second) {
         return;
@@ -404,6 +446,8 @@ fn main() {
     menus::wire(&ui);
     settings::wire(&ui);
     update::wire(&ui);
+    frame::wire(&ui);
+    calendar::wire(&ui);
     passcode::wire(&ui);
     phone::wire(&ui);
     signin::wire(&ui);
@@ -495,17 +539,19 @@ fn main() {
         with_app(|app| app.prune_typing());
     });
 
-    // "Oxigram — 31 МБ ОЗУ", measured like the Tauri build does.
+    // The taskbar title: "Ogram (3)" with unread chats; the window itself
+    // draws its own title bar without it.
     let title_timer = slint::Timer::default();
     let weak = ui.as_weak();
     title_timer.start(slint::TimerMode::Repeated, TITLE_EVERY, move || {
         let Some(ui) = weak.upgrade() else { return };
-        if let Some(info) = oxigram_core::mem::usage() {
+        {
             let unread: i32 = with_app(|app| app.unread_total()).unwrap_or(0);
             let count = if unread > 0 { format!(" ({unread})") } else { String::new() };
-            ui.set_window_title(
-                format!("Oxigram{count} — {}", tr!("{} MB of RAM", info.bytes / (1024 * 1024))).into(),
-            );
+            let title: slint::SharedString = format!("Ogram{count}").into();
+            if ui.get_window_title() != title {
+                ui.set_window_title(title);
+            }
         }
         if ui.get_stage() == "ready" {
             let focused = notify::is_focused();
@@ -1326,6 +1372,10 @@ fn open_chat_internal(peer: i64, target: Option<i32>, record_history: bool) {
 }
 
 fn mark_read(peer: i64) {
+    // Grey functions: the chat stays unread for the sender (one check mark).
+    if with_app(|app| app.settings.ghost_reads_hidden()).unwrap_or(false) {
+        return;
+    }
     run(async move { chats::mark_read(tg(), peer).await }, move |done| {
         if done.is_ok() {
             with_app(|app| {
@@ -1636,9 +1686,9 @@ impl App {
         // Bot API ids: users are positive, chats and channels negative.
         let from_channel = m.sender_id.is_some_and(|id| id < 0);
         if from_channel {
-            !self.settings.bm_hide_avatars_channels
+            !self.settings.bm_hide_channels()
         } else {
-            !self.settings.bm_hide_avatars_chats
+            !self.settings.bm_hide_chats()
         }
     }
 
@@ -1656,8 +1706,8 @@ impl App {
         pictures::Geom {
             wide,
             inner,
-            percent: settings::normalize_percent(self.settings.bm_media_percent as f32),
-            fill: self.settings.bm_fill_album,
+            percent: settings::normalize_percent(self.settings.bm_percent() as f32),
+            fill: self.settings.bm_fill(),
         }
     }
 
@@ -1774,7 +1824,7 @@ impl App {
         // Best messages: the sender's name above incoming pictures, also in
         // private chats and bots (groups already name every run).
         let has_picture = media.as_ref().is_some_and(|l| !l.sticker && !l.round);
-        let private_media = self.settings.bm_sender_on_media
+        let private_media = self.settings.bm_sender_media()
             && self.chat_kind() == "user"
             && !m.outgoing
             && !service

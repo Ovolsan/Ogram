@@ -581,3 +581,72 @@ fn best_shot() {
         save(&window, width, height, &dir.join(format!("{name}.png")));
     }
 }
+
+/// Ogram's own title bar, wide plain bubbles, muted badges, the emoji panel
+/// over the messages, the "go to date" calendar and the Modules page.
+#[test]
+#[ignore]
+fn ogram_shot() {
+    let Ok(dir) = std::env::var("OXIGRAM_SHOT_DIR") else { return };
+    let dir = std::path::PathBuf::from(dir);
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen(window.clone()))).unwrap();
+    crate::i18n::set_language("ru");
+    let ui = AppWindow::new().unwrap();
+    ui.set_stage("ready".into());
+    ui.set_custom_frame(true);
+    ui.set_update_version("0.5.8".into());
+    let (width, height) = (1100u32, 760u32);
+    window.set_size(slint::PhysicalSize::new(width, height));
+    let dialogs: Vec<DialogItem> = (0..10)
+        .map(|i| DialogItem {
+            title: format!("Чат {i}").into(),
+            initial: "Ч".into(),
+            preview: "Последнее сообщение".into(),
+            time: "06:46".into(),
+            unread: if i % 2 == 0 { 999 + i } else { 13 },
+            muted: i % 2 == 0,
+            active: i == 1,
+            ..Default::default()
+        })
+        .collect();
+    ui.set_dialogs(ModelRc::new(VecModel::from(dialogs)));
+    ui.set_chat_open(true);
+    ui.set_chat_can_post(true);
+    ui.set_chat_title("Telegram".into());
+    ui.set_chat_subtitle("в сети".into());
+    ui.set_bm_wide(true);
+    let messages: Vec<crate::MessageItem> = (0..5)
+        .map(|i| crate::MessageItem {
+            id: i,
+            day: if i == 0 || i == 3 { "26 декабря".into() } else { "".into() },
+            text: "Код для входа в Telegram: 532474. Не давайте код никому, даже если его требуют от имени Telegram!".into(),
+            time: "20:30".into(),
+            wide: true,
+            ..Default::default()
+        })
+        .collect();
+    ui.set_messages(ModelRc::new(VecModel::from(messages)));
+    save(&window, width, height, &dir.join("ogram-chat.png"));
+
+    ui.set_picker_open(true);
+    save(&window, width, height, &dir.join("ogram-emoji.png"));
+    ui.set_picker_open(false);
+
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 30).unwrap();
+    ui.set_calendar_title("Декабрь 2026".into());
+    let names: Vec<slint::SharedString> = crate::calendar::weekdays().into_iter().map(Into::into).collect();
+    ui.set_calendar_weekdays(ModelRc::new(VecModel::from(names)));
+    ui.set_calendar_days(ModelRc::new(VecModel::from(crate::calendar::grid(2026, 12, today))));
+    ui.set_calendar_open(true);
+    save(&window, width, height, &dir.join("ogram-calendar.png"));
+    ui.set_calendar_open(false);
+
+    let settings = crate::settings::Settings { mod_ghost: true, ..Default::default() };
+    ui.set_saver_options(ModelRc::new(VecModel::from(settings.options())));
+    ui.set_mod_best(true);
+    ui.set_mod_ghost(true);
+    ui.set_settings_page("modules".into());
+    ui.set_settings_open(true);
+    save(&window, width, height, &dir.join("ogram-modules.png"));
+}

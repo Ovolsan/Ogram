@@ -136,6 +136,42 @@ pub async fn history(
     Ok(rows)
 }
 
+/// The first message sent at `unix` (seconds) or later, for "go to date":
+/// `None` when the chat has nothing that new.
+pub async fn first_message_since(tg: &Telegram, peer_id: i64, unix: i32) -> Result<Option<i32>, UiError> {
+    let handles = tg.handles().await?;
+    let peer = resolve_peer(&handles, peer_id).await?;
+    // offset_date takes messages older than the date; add_offset -1 with
+    // limit 1 steps one message back across it, to the first newer one.
+    let res = handles
+        .client
+        .invoke(&tl::functions::messages::GetHistory {
+            peer: peer.into(),
+            offset_id: 0,
+            offset_date: unix,
+            add_offset: -1,
+            limit: 1,
+            max_id: 0,
+            min_id: 0,
+            hash: 0,
+        })
+        .await?;
+    let raw_messages = match res {
+        tl::enums::messages::Messages::Messages(m) => m.messages,
+        tl::enums::messages::Messages::Slice(m) => m.messages,
+        tl::enums::messages::Messages::ChannelMessages(m) => m.messages,
+        tl::enums::messages::Messages::NotModified(_) => Vec::new(),
+    };
+    Ok(raw_messages
+        .into_iter()
+        .filter_map(|m| match m {
+            tl::enums::Message::Message(raw) if raw.date >= unix => Some(raw.id),
+            tl::enums::Message::Service(raw) if raw.date >= unix => Some(raw.id),
+            _ => None,
+        })
+        .min())
+}
+
 /// Streams a chat's history from newest to oldest without touching SQLite
 /// (much faster for large exports). Gently paces requests and automatically
 /// waits out Telegram `FLOOD_WAIT` pauses (resuming from the last fetched ID).

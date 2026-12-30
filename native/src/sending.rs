@@ -653,6 +653,7 @@ async fn send_all(peer: i64, caption: String, reply: Option<i32>, groups: Vec<Ve
         let tokens: Vec<String> = group.iter().map(|j| j.token.clone()).collect();
         match send_group(peer, group, text, reply_to).await {
             Ok(rows) => post(move || {
+                crate::ghost::after_send();
                 with_app(|app| {
                     for row in rows {
                         app.add_message(row);
@@ -723,7 +724,7 @@ async fn send_group(
 fn describe(err: &UiError) -> String {
     match err.code.as_str() {
         "FILE_EMPTY" => tr!("The file is empty."),
-        "FILE_TOO_BIG" => tr!("The file is too big: Oxigram sends files up to 512 MB."),
+        "FILE_TOO_BIG" => tr!("The file is too big: Ogram sends files up to 512 MB."),
         "FILE_READ" => tr!("Could not read the file. It may have been deleted or be in use by another program."),
         "UPLOAD_FAILED" => tr!("Could not upload the file. Check your connection and try again."),
         "CAPTION_TOO_LONG" => tr!("The caption is longer than 1024 characters."),

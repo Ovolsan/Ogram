@@ -71,6 +71,9 @@ pub struct Settings {
     /// When the last check ran (Unix seconds).
     #[serde(rename = "updateChecked")]
     pub update_checked: i64,
+    /// A version the user chose to skip: no badge or dot for it.
+    #[serde(rename = "updateSkip")]
+    pub update_skip: String,
     /// Minutes of idle time before the passcode locks the app (0 = never).
     #[serde(rename = "autoLock")]
     pub auto_lock: u32,
@@ -109,6 +112,47 @@ pub struct Settings {
     /// Best messages: media size in percent (20..=100, step 5).
     #[serde(rename = "bmMediaPercent")]
     pub bm_media_percent: u32,
+    /// Module "Best messages": avatars, names above media, album and media size.
+    #[serde(rename = "modBest")]
+    pub mod_best: bool,
+    /// Module "Палец и перо": long press, the pen button, finger scrolling.
+    #[serde(rename = "modTouch")]
+    pub mod_touch: bool,
+    /// Module "Серые функции" (ghost mode).
+    #[serde(rename = "modGhost")]
+    pub mod_ghost: bool,
+    /// Ghost: opening a chat does not mark it read.
+    #[serde(rename = "ghostNoRead")]
+    pub ghost_no_read: bool,
+    /// Ghost: "offline" is sent after each message, so others do not see
+    /// "в сети".
+    #[serde(rename = "ghostOffline")]
+    pub ghost_offline: bool,
+}
+
+impl Settings {
+    /// Best messages settings as they act: all off while the module is off.
+    pub fn bm_hide_chats(&self) -> bool {
+        self.mod_best && self.bm_hide_avatars_chats
+    }
+    pub fn bm_hide_channels(&self) -> bool {
+        self.mod_best && self.bm_hide_avatars_channels
+    }
+    pub fn bm_sender_media(&self) -> bool {
+        self.mod_best && self.bm_sender_on_media
+    }
+    pub fn bm_fill(&self) -> bool {
+        self.mod_best && self.bm_fill_album
+    }
+    pub fn bm_percent(&self) -> u32 {
+        if self.mod_best { self.bm_media_percent } else { 100 }
+    }
+    pub fn ghost_reads_hidden(&self) -> bool {
+        self.mod_ghost && self.ghost_no_read
+    }
+    pub fn ghost_stays_offline(&self) -> bool {
+        self.mod_ghost && self.ghost_offline
+    }
 }
 
 /// Media size in percent, snapped to 5 % steps inside 20..=100.
@@ -137,6 +181,7 @@ impl Default for Settings {
             text_size: "normal".to_owned(),
             auto_update: true,
             update_checked: 0,
+            update_skip: String::new(),
             auto_lock: 60,
             language: String::new(),
             player_volume: 1.0,
@@ -150,6 +195,11 @@ impl Default for Settings {
             bm_sender_on_media: true,
             bm_fill_album: true,
             bm_media_percent: 100,
+            mod_best: true,
+            mod_touch: true,
+            mod_ghost: false,
+            ghost_no_read: true,
+            ghost_offline: true,
         }
     }
 }
@@ -201,6 +251,11 @@ impl Settings {
             "bmHideAvatarsChannels" => &mut self.bm_hide_avatars_channels,
             "bmSenderOnMedia" => &mut self.bm_sender_on_media,
             "bmFillAlbum" => &mut self.bm_fill_album,
+            "modBest" => &mut self.mod_best,
+            "modTouch" => &mut self.mod_touch,
+            "modGhost" => &mut self.mod_ghost,
+            "ghostNoRead" => &mut self.ghost_no_read,
+            "ghostOffline" => &mut self.ghost_offline,
             _ => return None,
         })
     }
@@ -217,17 +272,22 @@ impl Settings {
             ("prefetchChats", tr!("Preload top chats"), tr!("The top ten chats open at once, without waiting for the network.")),
             ("gpuRender", tr!("GPU rendering"), tr!("Smoother scrolling and colour emoji, but the OpenGL driver adds about 75 MB of RAM. Applies after a restart.")),
             ("muteAll", tr!("Turn off all notifications"), tr!("System notifications about new messages are not shown.")),
-            ("autostart", tr!("Start with the system"), tr!("Oxigram starts when you sign in to the system and waits in the tray; the window does not open.")),
+            ("autostart", tr!("Start with the system"), tr!("Ogram starts when you sign in to the system and waits in the tray; the window does not open.")),
             ("lightTheme", tr!("Light theme"), tr!("A light look instead of the dark one.")),
             ("bestTheme", tr!("Best theme"), tr!("As in Best keyboard, Best Inventory and HTML Note: dark panels, one blue accent, thin lines between panels, no rounded corners.")),
             ("webkTheme", tr!("Telegram Web K theme"), tr!("Dark graphite look with purple accent inspired by Telegram Web K.")),
             ("autoUpdate", tr!("Check for updates automatically"), tr!("Once a day, one request to GitHub, through the proxy if one is set.")),
             ("compactMode", tr!("Compact mode"), tr!("Single-column layout: shows either the chat list or the open chat. Good for small screens and handhelds.")),
-            ("bmWide", tr!("Wide messages"), tr!("Bubbles take the whole width of the chat; text, photos, videos and albums share the same side edges.")),
+            ("modBest", tr!("Best messages"), tr!("Avatars, sender names above media, album layout and media size.")),
             ("bmHideAvatarsChats", tr!("Hide avatars in chats"), tr!("No avatar column next to messages in groups.")),
             ("bmHideAvatarsChannels", tr!("Hide avatars in channels"), tr!("No avatars of channels next to posts sent on behalf of a channel and in comments.")),
             ("bmSenderOnMedia", tr!("Sender name above media"), tr!("A clickable name above incoming photos, videos, GIFs and albums in groups, private chats and bots.")),
             ("bmFillAlbum", tr!("Fill free space with album tiles"), tr!("Smaller album tiles are placed side by side; the media size limits each tile, not the whole grid. At 100 % the usual grid is used.")),
+            ("bmWide", tr!("Wide messages"), tr!("Bubbles take the whole width of the chat; text, photos, videos and albums share the same side edges.")),
+            ("modTouch", tr!("Finger and pen"), tr!("Long press opens menus, the pen button is a right click, a finger scrolls every list. The press-and-hold circle of Windows is turned off after a restart.")),
+            ("modGhost", tr!("Grey functions"), tr!("Ghost mode: reading and being online without others knowing.")),
+            ("ghostNoRead", tr!("Do not mark chats read"), tr!("Opening a chat does not send «read»: the sender keeps one check mark. «Mark as read» in the chat menu still works.")),
+            ("ghostOffline", tr!("Stay offline"), tr!("After each sent message Ogram tells Telegram you went offline, so «online» is not shown.")),
         ];
         rows.into_iter()
             .map(|(key, title, note)| SaverOption {
@@ -247,8 +307,11 @@ impl Settings {
 fn group(key: &str) -> &'static str {
     match key {
         "muteAll" => "notifications",
-        "gpuRender" | "autostart" | "lightTheme" | "bestTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
-        "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => "best",
+        "gpuRender" | "autostart" | "lightTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
+        // The modules page: each module's switch, then its own options.
+        "modBest" | "bmWide" | "bestTheme" | "modTouch" | "modGhost" => "modules",
+        "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => "best",
+        "ghostNoRead" | "ghostOffline" => "ghost",
         _ => "data",
     }
 }
@@ -368,8 +431,10 @@ pub fn wire(window: &AppWindow) {
             "autoloadImages" | "loadStickers" => {
                 with_app(|app| app.refresh_all_rows());
             }
+            "modTouch" => crate::touch::set_enabled(on),
+            "modGhost" | "ghostOffline" => crate::ghost::changed(),
             // Best messages: geometry of every bubble changes.
-            "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => {
+            "modBest" | "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => {
                 if let Some(ui) = ui() {
                     apply_look(&ui);
                 }
@@ -410,7 +475,7 @@ pub fn apply_look(ui: &AppWindow) {
             app.settings.compact_mode,
             app.settings.sidebar_width,
             app.settings.bm_wide,
-            app.settings.bm_media_percent,
+            app.settings.bm_percent(),
         )
     }) else {
         return;
@@ -465,8 +530,14 @@ fn cycle_text_size() {
 }
 
 pub(crate) fn fill(ui: &AppWindow) {
-    let options = with_app(|app| app.settings.options()).unwrap_or_default();
+    let Some((options, best, ghost)) =
+        with_app(|app| (app.settings.options(), app.settings.mod_best, app.settings.mod_ghost))
+    else {
+        return;
+    };
     ui.set_saver_options(ModelRc::new(VecModel::from(options)));
+    ui.set_mod_best(best);
+    ui.set_mod_ghost(ghost);
 }
 
 /// Off drops every decoded photo; on lets the rows ask for theirs again.

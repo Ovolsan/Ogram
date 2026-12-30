@@ -46,11 +46,33 @@ thread_local! {
     static TIMER: slint::Timer = slint::Timer::default();
 }
 
+/// The module "Палец и перо" (Settings → Modules); off gives the plain
+/// behaviour of the original Oxigram.
+static ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+fn enabled() -> bool {
+    ENABLED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Turns the module on or off at once (the press-and-hold circle of
+/// Windows follows after a restart).
+pub fn set_enabled(on: bool) {
+    ENABLED.store(on, std::sync::atomic::Ordering::Relaxed);
+    if !on {
+        cancel();
+        set_touch_input(false);
+    }
+}
+
 /// Remembers the window and switches off the system's own touch gestures.
 pub fn init(ui: &AppWindow) {
     STATE.with(|s| s.borrow_mut().ui = Some(ui.as_weak()));
+    let on = crate::with_app(|app| app.settings.mod_touch).unwrap_or(true);
+    set_enabled(on);
     #[cfg(windows)]
-    windows_input::init(ui);
+    if on {
+        windows_input::init(ui);
+    }
 }
 
 /// Opens the context menu at `pos` (logical pixels) as a right click would.
@@ -68,10 +90,30 @@ fn cancel() {
 }
 
 /// Called for every winit window event (see tray.rs).
+/// Lists pan by drag only while the last input was a finger or a pen; the
+/// mouse selects text and drags instead (`Input.touch` in app.slint).
+pub fn set_touch_input(on: bool) {
+    if on && !enabled() {
+        return;
+    }
+    if let Some(ui) = crate::ui() {
+        let input = ui.global::<crate::Input>();
+        if input.get_touch() != on {
+            input.set_touch(on);
+        }
+    }
+}
+
 pub fn on_event(window: &slint::Window, event: &winit::event::WindowEvent) -> EventResult {
     let winit::event::WindowEvent::Touch(touch) = event else {
         return EventResult::Propagate;
     };
+    if !enabled() {
+        return EventResult::Propagate;
+    }
+    if touch.phase == winit::event::TouchPhase::Started {
+        set_touch_input(true);
+    }
     let scale = f64::from(window.scale_factor());
     let pos = (touch.location.x / scale, touch.location.y / scale);
     use winit::event::TouchPhase;
@@ -214,6 +256,9 @@ mod windows_input {
     pub fn msg_hook(msg: *const c_void) -> bool {
         // SAFETY: winit passes a pointer to the MSG it just peeked.
         let msg = unsafe { &*(msg as *const MSG) };
+        if !super::enabled() {
+            return false;
+        }
         match msg.message {
             WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP
             | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONUP => {

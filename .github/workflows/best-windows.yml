@@ -53,8 +53,8 @@ jobs:
           shopt -s nullglob
           mkdir -p out portable
           for f in target/packager/*.exe; do cp "$f" "out/ogram-windows-x64-$(basename "$f")"; done
-          cp target/x86_64-pc-windows-msvc/release/oxigram-native.exe portable/Oxigram.exe
-          printf 'Oxigram keeps its data in this folder.\n' > portable/portable
+          cp target/x86_64-pc-windows-msvc/release/oxigram-native.exe portable/Ogram.exe
+          printf 'Ogram keeps its data in this folder.\n' > portable/portable
           cp README.best.ru.md portable/README.ru.md
           cp LICENSE portable/ 2>/dev/null || true
           (cd portable && 7z a ../out/ogram-windows-x64-portable.zip . > /dev/null)
