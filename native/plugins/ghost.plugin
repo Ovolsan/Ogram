@@ -1,0 +1,36 @@
+-- Режим призрака: читать и быть в сети незаметно для других.
+__id__ = "ghost"
+__name__ = "Призрак"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Режим призрака и сохранение удалённых и изменённых сообщений. Переключатель призрака есть в левом меню."
+
+settings = {
+    { type = "switch", key = "active", text = "Режим призрака",
+      subtext = "Главный переключатель. Он же стоит в левом меню.", default = false },
+    { type = "header", text = "Пока призрак включён" },
+    { type = "switch", key = "no_read", text = "Не отправлять «прочитано»",
+      subtext = "Открытие чата не отмечает его прочитанным: у отправителя остаётся одна галочка.", default = true },
+    { type = "switch", key = "read_on_send", text = "Отмечать прочитанным после ответа",
+      subtext = "Когда вы отправляете сообщение в чат, он отмечается прочитанным, как в AyuGram.", default = true },
+    { type = "switch", key = "offline", text = "Оставаться не в сети",
+      subtext = "После каждого отправленного сообщения Ogram сообщает Telegram, что вы вышли из сети.", default = true },
+    { type = "header", text = "Всегда, даже без призрака" },
+    { type = "switch", key = "keep_deleted", text = "Сохранять удалённые сообщения",
+      subtext = "Удалённое собеседником сообщение остаётся в чате с пометкой «удалено». Только на этом компьютере.", default = true },
+    { type = "switch", key = "keep_edits", text = "Сохранять историю изменений",
+      subtext = "Прежние тексты изменённых сообщений; их показывает «История изменений» в меню сообщения.", default = true },
+}
+
+quick_toggle = { key = "active", text = "Режим призрака" }
+
+function features()
+    local on = ogram.get("active")
+    return {
+        ghost_no_read = on and ogram.get("no_read"),
+        ghost_read_on_send = on and ogram.get("read_on_send"),
+        ghost_offline = on and ogram.get("offline"),
+        keep_deleted = ogram.get("keep_deleted"),
+        keep_edits = ogram.get("keep_edits"),
+    }
+end

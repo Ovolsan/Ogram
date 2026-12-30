@@ -134,6 +134,9 @@ pub struct Settings {
     /// Ghost: the earlier texts of edited messages are kept.
     #[serde(rename = "ghostKeepEdits")]
     pub ghost_keep_edits: bool,
+    /// Ghost: sending a message in a chat marks it read.
+    #[serde(rename = "ghostReadOnSend")]
+    pub ghost_read_on_send: bool,
 }
 
 impl Settings {
@@ -164,6 +167,9 @@ impl Settings {
     }
     pub fn ghost_keeps_edits(&self) -> bool {
         self.mod_ghost && self.ghost_keep_edits
+    }
+    pub fn ghost_reads_on_send(&self) -> bool {
+        self.mod_ghost && self.ghost_read_on_send
     }
 }
 
@@ -214,6 +220,7 @@ impl Default for Settings {
             ghost_offline: true,
             ghost_keep_deleted: true,
             ghost_keep_edits: true,
+            ghost_read_on_send: false,
         }
     }
 }
@@ -290,22 +297,9 @@ impl Settings {
             ("muteAll", tr!("Turn off all notifications"), tr!("System notifications about new messages are not shown.")),
             ("autostart", tr!("Start with the system"), tr!("Ogram starts when you sign in to the system and waits in the tray; the window does not open.")),
             ("lightTheme", tr!("Light theme"), tr!("A light look instead of the dark one.")),
-            ("bestTheme", tr!("Best theme"), tr!("As in Best keyboard, Best Inventory and HTML Note: dark panels, one blue accent, thin lines between panels, no rounded corners.")),
             ("webkTheme", tr!("Telegram Web K theme"), tr!("Dark graphite look with purple accent inspired by Telegram Web K.")),
             ("autoUpdate", tr!("Check for updates automatically"), tr!("Once a day, one request to GitHub, through the proxy if one is set.")),
             ("compactMode", tr!("Compact mode"), tr!("Single-column layout: shows either the chat list or the open chat. Good for small screens and handhelds.")),
-            ("modBest", tr!("Best messages"), tr!("Avatars, sender names above media, album layout and media size.")),
-            ("bmHideAvatarsChats", tr!("Hide avatars in chats"), tr!("No avatar column next to messages in groups.")),
-            ("bmHideAvatarsChannels", tr!("Hide avatars in channels"), tr!("No avatars of channels next to posts sent on behalf of a channel and in comments.")),
-            ("bmSenderOnMedia", tr!("Sender name above media"), tr!("A clickable name above incoming photos, videos, GIFs and albums in groups, private chats and bots.")),
-            ("bmFillAlbum", tr!("Fill free space with album tiles"), tr!("Smaller album tiles are placed side by side; the media size limits each tile, not the whole grid. At 100 % the usual grid is used.")),
-            ("bmWide", tr!("Wide messages"), tr!("Bubbles take the whole width of the chat; text, photos, videos and albums share the same side edges.")),
-            ("modTouch", tr!("Finger and pen"), tr!("Long press opens menus, the pen button is a right click, a finger scrolls every list. The press-and-hold circle of Windows is turned off after a restart.")),
-            ("modGhost", tr!("Grey functions"), tr!("Ghost mode: reading and being online without others knowing.")),
-            ("ghostNoRead", tr!("Do not mark chats read"), tr!("Opening a chat does not send «read»: the sender keeps one check mark. «Mark as read» in the chat menu still works.")),
-            ("ghostOffline", tr!("Stay offline"), tr!("After each sent message Ogram tells Telegram you went offline, so «online» is not shown.")),
-            ("ghostKeepDeleted", tr!("Keep deleted messages"), tr!("A message someone deletes stays in the chat, marked «deleted». Kept from the moment this is on, only on this computer.")),
-            ("ghostKeepEdits", tr!("Keep edit history"), tr!("The earlier texts of edited messages are kept: «Edit history» in the message menu shows them.")),
         ];
         rows.into_iter()
             .map(|(key, title, note)| SaverOption {
@@ -326,10 +320,6 @@ fn group(key: &str) -> &'static str {
     match key {
         "muteAll" => "notifications",
         "gpuRender" | "autostart" | "lightTheme" | "webkTheme" | "autoUpdate" | "compactMode" => "general",
-        // The modules page: each module's switch, then its own options.
-        "modBest" | "bmWide" | "bestTheme" | "modTouch" | "modGhost" => "modules",
-        "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => "best",
-        "ghostNoRead" | "ghostOffline" | "ghostKeepDeleted" | "ghostKeepEdits" => "ghost",
         _ => "data",
     }
 }
@@ -370,6 +360,8 @@ fn select_language(code: slint::SharedString) {
 
 pub fn wire(window: &AppWindow) {
     window.on_cycle_text_size(cycle_text_size);
+    window.on_search_settings(|text| search(&text));
+    window.on_settings_hit_pick(search_pick);
     window.on_zoom_ui(zoom_ui);
     window.on_save_sidebar_width(|width| {
         let clamped = (width.round() as i32).clamp(76, 480);
@@ -461,6 +453,132 @@ pub fn wire(window: &AppWindow) {
             _ => {}
         }
     });
+}
+
+/// What the enabled plugins switch on (see plugins.rs), copied into the
+/// settings the rest of Ogram reads, then put on screen.
+pub fn apply_features(f: &crate::plugins::Features) {
+    with_app(|app| {
+        let s = &mut app.settings;
+        s.mod_best = true;
+        s.bm_wide = f.wide_messages;
+        s.bm_hide_avatars_chats = f.hide_avatars_chats;
+        s.bm_hide_avatars_channels = f.hide_avatars_channels;
+        s.bm_sender_on_media = f.sender_on_media;
+        s.bm_fill_album = f.fill_album;
+        s.bm_media_percent = f.media_percent;
+        s.best_theme = f.best_theme;
+        s.mod_touch = f.touch;
+        s.mod_ghost = true;
+        s.ghost_no_read = f.ghost_no_read;
+        s.ghost_read_on_send = f.ghost_read_on_send;
+        s.ghost_offline = f.ghost_offline;
+        s.ghost_keep_deleted = f.keep_deleted;
+        s.ghost_keep_edits = f.keep_edits;
+        s.save();
+    });
+    if let Some(ui) = ui() {
+        apply_look(&ui);
+    }
+    crate::touch::set_enabled(f.touch);
+    crate::ghost::changed();
+    crate::pictures::apply_best();
+}
+
+/// "Поиск по настройкам": pages, Ogram's switches and the plugins' settings
+/// whose words have the query.
+fn search(query: &str) {
+    let Some(ui) = ui() else { return };
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        ui.set_settings_hits(ModelRc::new(VecModel::from(Vec::<crate::SettingHit>::new())));
+        return;
+    }
+    let has = |text: &str| text.to_lowercase().contains(&query);
+    let page_name = |page: &str| match page {
+        "notifications" => tr!("Notifications"),
+        "data" => tr!("Data and Storage"),
+        "general" => tr!("General"),
+        "plugins" => tr!("Plugins"),
+        "about" => tr!("About"),
+        "passcode" => tr!("Passcode"),
+        _ => tr!("Settings"),
+    };
+    let mut hits = Vec::new();
+    for page in ["notifications", "data", "general", "plugins", "about", "passcode"] {
+        let title = page_name(page);
+        if has(&title) {
+            hits.push(crate::SettingHit {
+                kind: "page".into(),
+                key: page.into(),
+                title: title.as_str().into(),
+                place: tr!("Section").as_str().into(),
+                ..Default::default()
+            });
+        }
+    }
+    for (label, page) in [(tr!("Language"), "general"), (tr!("Text size"), "general"), (tr!("Clear"), "data")] {
+        if has(&label) {
+            hits.push(crate::SettingHit {
+                kind: "page".into(),
+                key: page.into(),
+                title: label.as_str().into(),
+                place: page_name(page).as_str().into(),
+                ..Default::default()
+            });
+        }
+    }
+    let options = with_app(|app| app.settings.options()).unwrap_or_default();
+    for option in options {
+        if has(&option.title) || has(&option.note) {
+            hits.push(crate::SettingHit {
+                kind: "option".into(),
+                key: option.key.clone(),
+                title: option.title.clone(),
+                note: option.note.clone(),
+                place: page_name(&option.group).as_str().into(),
+                on: option.on,
+                ..Default::default()
+            });
+        }
+    }
+    for (plugin, name, row) in crate::plugins::search(&query) {
+        hits.push(crate::SettingHit {
+            kind: if row.kind == "switch" { "plugin".into() } else { "plugin-page".into() },
+            plugin: plugin.into(),
+            key: row.key.clone(),
+            title: row.title.clone(),
+            note: row.note.clone(),
+            place: format!("{} → {name}", tr!("Plugins")).into(),
+            on: row.on,
+        });
+    }
+    ui.set_settings_hits(ModelRc::new(VecModel::from(hits)));
+}
+
+fn search_pick(hit: crate::SettingHit) {
+    let Some(ui) = ui() else { return };
+    match hit.kind.as_str() {
+        "page" => {
+            ui.set_settings_search("".into());
+            search("");
+            ui.set_settings_page(hit.key);
+        }
+        "option" => {
+            ui.invoke_saver_toggle(hit.key);
+            search(&ui.get_settings_search());
+        }
+        "plugin" => {
+            crate::plugins::set_bool(&hit.plugin, &hit.key);
+            // The value is saved at once; the list shows it now.
+            search(&ui.get_settings_search());
+        }
+        _ => {
+            ui.set_settings_search("".into());
+            search("");
+            crate::plugins::open_page(&hit.plugin);
+        }
+    }
 }
 
 /// The message text scale of a "Text size" choice (slightly more compact by default).

@@ -1,0 +1,10 @@
+-- Широкие сообщения: облачка на всю ширину чата.
+__id__ = "wide_messages"
+__name__ = "Широкие сообщения"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Облачка текста, фото, видео и альбомов занимают всю ширину чата, по 8 пикселей от краёв."
+
+function features()
+    return { wide_messages = true }
+end

@@ -298,8 +298,9 @@ fn default_name(row: &MessageRow) -> String {
     format!("{base}_{}.{ext}", row.id)
 }
 
-/// Opens a file with the system's application for it.
-fn open(path: &Path) {
+/// Opens a file with the system's application for it (a folder: in the
+/// file manager).
+pub(crate) fn open(path: &Path) {
     // ShellExecuteW "open": the application associated with the file type.
     #[cfg(windows)]
     let result: Result<(), ()> = {

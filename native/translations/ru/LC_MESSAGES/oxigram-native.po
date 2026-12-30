@@ -2571,3 +2571,54 @@ msgstr "До {}"
 
 msgid "deleted"
 msgstr "удалено"
+
+msgid "Author: {}"
+msgstr "Автор: {}"
+
+msgid "Could not copy the plugin"
+msgstr "Не удалось скопировать плагин"
+
+msgid "Could not read the file"
+msgstr "Не удалось прочитать файл"
+
+msgid "Error: {}"
+msgstr "Ошибка: {}"
+
+msgid "Every extra of Ogram is a separate plugin file. Turn a plugin off to get the plain behaviour back, delete it to remove it, or install a new one from a file."
+msgstr "Каждая дополнительная функция Ogram — отдельный файл плагина. Выключите плагин, чтобы вернуть обычное поведение, удалите, чтобы убрать совсем, или установите новый из файла."
+
+msgid "Install a plugin"
+msgstr "Установить плагин"
+
+msgid "Install from file"
+msgstr "Установить из файла"
+
+msgid "No plugins yet."
+msgstr "Плагинов пока нет."
+
+msgid "Ogram plugin"
+msgstr "Плагин Ogram"
+
+msgid "Plugin deleted"
+msgstr "Плагин удалён"
+
+msgid "Plugin installed"
+msgstr "Плагин установлен"
+
+msgid "Plugins folder"
+msgstr "Папка плагинов"
+
+msgid "Plugins"
+msgstr "Плагины"
+
+msgid "Reload"
+msgstr "Перезагрузить"
+
+msgid "Search settings"
+msgstr "Поиск по настройкам"
+
+msgid "Section"
+msgstr "Раздел"
+
+msgid "This is not an Ogram plugin: it has no __id__"
+msgstr "Это не плагин Ogram: в нём нет __id__"

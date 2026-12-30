@@ -50,6 +50,9 @@ tray-icon = { version = "0.24", default-features = false, features = ["gtk"] }
 notify-rust = "4.19"
 # The system's language, for the interface's default language.
 sys-locale = "0.3"
+# Plugins: Lua 5.4 scripts (*.plugin files), built from source, no system Lua.
+mlua = { version = "0.10", features = ["lua54", "vendored"] }
+regex = "1"
 
 # In-app video on Windows 8+ (Media Foundation's media engine, WIC frames).
 [target.'cfg(windows)'.dependencies]

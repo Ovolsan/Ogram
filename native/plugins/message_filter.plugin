@@ -1,0 +1,99 @@
+-- Фильтр сообщений и теневой бан: скрыть у себя сообщения по словам,
+-- по регулярным выражениям или от выбранных людей. Другие ничего не видят.
+__id__ = "message_filter"
+__name__ = "Фильтр сообщений"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Скрывает у вас сообщения по словам и шаблонам, а также все сообщения людей с теневым баном."
+
+settings = {
+    { type = "switch", key = "filter_on", text = "Фильтровать сообщения",
+      subtext = "Скрывать входящие сообщения, в которых есть слова из списка ниже.", default = false },
+    { type = "input", key = "words", text = "Слова и фразы",
+      subtext = "Через запятую или с новой строки, без учёта регистра.", default = "" },
+    { type = "input", key = "patterns", text = "Регулярные выражения",
+      subtext = "По одному на строку, например ^/start или (?:казино|ставки).", default = "" },
+    { type = "switch", key = "own_too", text = "Фильтровать и мои сообщения",
+      subtext = "Обычно ваши сообщения не скрываются.", default = false },
+    { type = "header", text = "Теневой бан" },
+    { type = "switch", key = "ban_on", text = "Скрывать сообщения забаненных",
+      subtext = "Человека добавляют через меню его сообщения: «Теневой бан».", default = true },
+    { type = "text", key = "banned_list", text = "Забаненные",
+      subtext = "Пока никого." },
+    { type = "button", key = "clear_bans", text = "Снять все теневые баны" },
+}
+
+local function banned()
+    local list = ogram.get("banned")
+    if type(list) ~= "table" then return {} end
+    return list
+end
+
+local function is_banned(id)
+    for _, entry in ipairs(banned()) do
+        if entry.id == id then return true end
+    end
+    return false
+end
+
+local function refresh_list()
+    local names = {}
+    for _, entry in ipairs(banned()) do
+        table.insert(names, (entry.name ~= "" and entry.name or "без имени") .. " (" .. tostring(entry.id) .. ")")
+    end
+    if #names == 0 then
+        ogram.set("banned_list", "Пока никого.")
+    else
+        ogram.set("banned_list", table.concat(names, "\n"))
+    end
+end
+
+function on_message(m)
+    if m.sender_id and ogram.get("ban_on") and is_banned(m.sender_id) then
+        return false
+    end
+    if not ogram.get("filter_on") then return true end
+    if m.outgoing and not ogram.get("own_too") then return true end
+    local text = m.text or ""
+    if text == "" then return true end
+    for _, word in ipairs(ogram.items(ogram.get("words") or "")) do
+        if ogram.contains(text, word) then return false end
+    end
+    for line in string.gmatch(ogram.get("patterns") or "", "[^\n]+") do
+        if line:match("%S") and ogram.match(line, text) then return false end
+    end
+    return true
+end
+
+function menu_items(m)
+    if m.outgoing or not m.sender_id or m.sender_id == m.peer_id then return {} end
+    if is_banned(m.sender_id) then
+        return { { id = "unban", text = "Снять теневой бан" } }
+    end
+    return { { id = "ban", text = "Теневой бан" } }
+end
+
+function on_menu(id, m)
+    local list = banned()
+    if id == "ban" then
+        table.insert(list, { id = m.sender_id, name = m.sender_name or "" })
+        ogram.set("banned", list)
+        ogram.toast("Сообщения " .. (m.sender_name ~= "" and m.sender_name or "этого человека") .. " скрыты")
+    elseif id == "unban" then
+        local kept = {}
+        for _, entry in ipairs(list) do
+            if entry.id ~= m.sender_id then table.insert(kept, entry) end
+        end
+        ogram.set("banned", kept)
+        ogram.toast("Теневой бан снят")
+    end
+    refresh_list()
+end
+
+function on_button(key)
+    if key == "clear_bans" then
+        ogram.set("banned", {})
+        refresh_list()
+        ogram.toast("Все теневые баны сняты")
+    end
+end

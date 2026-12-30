@@ -1,0 +1,31 @@
+-- Best messages для Ogram: аватары, имя над медиа, альбомы и размер медиа.
+-- Порт плагина Best messages для exteraGram (github.com/Ovolsan/Best-messages).
+__id__ = "best_messages"
+__name__ = "Best messages"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Аватары, имя отправителя над медиа, раскладка альбомов и размер медиа."
+
+settings = {
+    { type = "switch", key = "hide_avatars_chats", text = "Скрывать аватары в чатах",
+      subtext = "Без колонки аватаров у сообщений в группах.", default = false },
+    { type = "switch", key = "hide_avatars_channels", text = "Скрывать аватары в каналах",
+      subtext = "Без аватаров каналов у сообщений от имени канала и в комментариях.", default = false },
+    { type = "switch", key = "sender_on_media", text = "Имя отправителя над медиа",
+      subtext = "Кликабельное имя над входящими фото, видео, GIF и альбомами.", default = true },
+    { type = "switch", key = "fill_album", text = "Заполнять альбомом свободное место",
+      subtext = "Уменьшенные плитки альбома стоят рядом; при 100 % обычная сетка.", default = true },
+    { type = "slider", key = "media_percent", text = "Размер медиа", min = 20, max = 100, step = 5,
+      default = 100, suffix = " %",
+      subtext = "Наибольшая ширина одиночного фото, видео или GIF, или каждой плитки альбома." },
+}
+
+function features()
+    return {
+        hide_avatars_chats = ogram.get("hide_avatars_chats"),
+        hide_avatars_channels = ogram.get("hide_avatars_channels"),
+        sender_on_media = ogram.get("sender_on_media"),
+        fill_album = ogram.get("fill_album"),
+        media_percent = ogram.get("media_percent"),
+    }
+end

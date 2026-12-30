@@ -1,0 +1,10 @@
+-- Оформление как в Best keyboard, Best Inventory и HTML Note.
+__id__ = "best_theme"
+__name__ = "Оформление Best"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Тёмные панели, один синий акцент, тонкие линии между панелями, без скруглений и хвостиков, квадратные аватары."
+
+function features()
+    return { best_theme = true }
+end

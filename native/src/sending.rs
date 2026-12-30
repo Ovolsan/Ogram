@@ -653,7 +653,7 @@ async fn send_all(peer: i64, caption: String, reply: Option<i32>, groups: Vec<Ve
         let tokens: Vec<String> = group.iter().map(|j| j.token.clone()).collect();
         match send_group(peer, group, text, reply_to).await {
             Ok(rows) => post(move || {
-                crate::ghost::after_send();
+                crate::ghost::after_send(peer);
                 with_app(|app| {
                     for row in rows {
                         app.add_message(row);

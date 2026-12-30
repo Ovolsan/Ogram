@@ -284,7 +284,8 @@ msgstr "Длинный "
             for (marker, plural_marker) in [("@tr(\"", false), ("tr!(\"", false), ("trn!(\"", true)] {
                 for (at, _) in text.match_indices(marker) {
                     // "trn!(" also contains "tr!(": skip it as a plain one.
-                    if marker == "tr!(\"" && text[..at].ends_with('t') {
+                    // "include_str!(" too: a file, not a text.
+                    if marker == "tr!(\"" && (text[..at].ends_with('t') || text[..at].ends_with("include_s")) {
                         continue;
                     }
                     let rest = &text[at + marker.len()..];

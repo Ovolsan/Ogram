@@ -63,8 +63,12 @@ pub fn show_edits(id: i32) {
     });
 }
 
-/// After a message, a file or a vote went out: Telegram shows "в сети"
-/// for a while after sending, so the offline mark follows at once.
-pub fn after_send() {
+/// After a message or a file went out in chat `peer`: Telegram shows
+/// "в сети" for a while after sending, so the offline mark follows at once;
+/// "Отмечать прочитанным после ответа" reads the chat.
+pub fn after_send(peer: i64) {
     go_offline();
+    if with_app(|app| app.settings.ghost_reads_on_send()).unwrap_or(false) {
+        run(async move { oxigram_core::chats::mark_read(tg(), peer).await }, |_| {});
+    }
 }

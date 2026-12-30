@@ -653,6 +653,49 @@ fn ogram_shot() {
     save(&window, width, height, &dir.join("ogram-calendar.png"));
     ui.set_calendar_open(false);
 
+    // The left menu with the ghost switch.
+    ui.set_quick_toggles(ModelRc::new(VecModel::from(vec![crate::QuickToggle {
+        plugin: "ghost".into(),
+        key: "active".into(),
+        title: "Режим призрака".into(),
+        on: true,
+    }])));
+    ui.set_drawer_open(true);
+    save(&window, width, height, &dir.join("ogram-drawer.png"));
+    ui.set_drawer_open(false);
+
+    let (items, ghost) = crate::plugins::shot_models("ghost");
+    ui.set_plugin_items(ModelRc::new(VecModel::from(items)));
+    ui.set_settings_page("main".into());
+    ui.set_settings_open(true);
+    save(&window, width, height, &dir.join("ogram-settings.png"));
+    ui.set_settings_page("plugins".into());
+    save(&window, width, height, &dir.join("ogram-plugins.png"));
+    ui.set_plugin_page_title("Призрак".into());
+    ui.set_plugin_settings(ModelRc::new(VecModel::from(ghost)));
+    ui.set_settings_page("plugin".into());
+    save(&window, width, height, &dir.join("ogram-ghost.png"));
+    let (_, filter) = crate::plugins::shot_models("message_filter");
+    ui.set_plugin_page_title("Фильтр сообщений".into());
+    ui.set_plugin_settings(ModelRc::new(VecModel::from(filter)));
+    save(&window, width, height, &dir.join("ogram-filter.png"));
+    ui.set_settings_search("приз".into());
+    ui.set_settings_hits(ModelRc::new(VecModel::from(vec![
+        crate::SettingHit {
+            kind: "plugin".into(),
+            plugin: "ghost".into(),
+            key: "active".into(),
+            title: "Режим призрака".into(),
+            note: "Главный переключатель. Он же стоит в левом меню.".into(),
+            place: "Плагины → Призрак".into(),
+            on: true,
+        },
+        crate::SettingHit { kind: "page".into(), key: "plugins".into(), title: "Плагины".into(), place: "Раздел".into(), ..Default::default() },
+    ])));
+    save(&window, width, height, &dir.join("ogram-search.png"));
+    ui.set_settings_search("".into());
+    ui.set_settings_open(false);
+
     let settings = crate::settings::Settings { mod_ghost: true, ..Default::default() };
     ui.set_saver_options(ModelRc::new(VecModel::from(settings.options())));
     ui.set_mod_best(false);

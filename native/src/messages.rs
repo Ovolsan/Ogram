@@ -77,6 +77,7 @@ pub(crate) fn message_action(id: i32, name: SharedString) {
         }
         "edit" => start_edit(&row),
         "edit-history" => crate::ghost::show_edits(row.id),
+        plugin if plugin.starts_with("plugin:") => crate::plugins::on_menu(plugin, &row),
         "pin" => {
             let peer = row.peer_id;
             run(
@@ -382,7 +383,7 @@ fn send_text_with_mode(text: SharedString, mode: chats::SendMode) {
                 async move { chats::send_message_with(tg(), peer, &text, reply_to, mode).await },
                 move |sent| {
                     if sent.is_ok() {
-                        crate::ghost::after_send();
+                        crate::ghost::after_send(peer);
                     }
                     with_app(|app| match sent {
                         Ok(Some(row)) => {

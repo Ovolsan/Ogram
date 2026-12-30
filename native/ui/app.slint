@@ -307,6 +307,55 @@ export struct MessageItem {
 }
 
 // What plays now; the state lives in Rust (rows are recreated while scrolling).
+// A plugin in Settings → Plugins.
+export struct PluginItem {
+    id: string,
+    name: string,
+    version: string,
+    author: string,
+    description: string,
+    error: string,
+    enabled: bool,
+    has-settings: bool,
+}
+
+// One line of a plugin's settings: "header", "switch", "slider", "input",
+// "text" or "button".
+export struct PluginSetting {
+    kind: string,
+    key: string,
+    title: string,
+    note: string,
+    note-lines: int,
+    on: bool,
+    value: float,
+    min: float,
+    max: float,
+    step: float,
+    suffix: string,
+    text: string,
+}
+
+// A plugin's switch in the left menu (the ghost mode).
+export struct QuickToggle {
+    plugin: string,
+    key: string,
+    title: string,
+    on: bool,
+}
+
+// A result of the settings search: "page" (opens it), "option" (a switch
+// of Ogram), "plugin" (a plugin's switch) or "plugin-page".
+export struct SettingHit {
+    kind: string,
+    plugin: string,
+    key: string,
+    title: string,
+    note: string,
+    place: string,
+    on: bool,
+}
+
 // One earlier text of an edited message (grey functions).
 export struct EditVersion {
     when: string,
@@ -3125,7 +3174,7 @@ component InfoRow inherits Rectangle {
 component ToggleRow inherits Rectangle {
     in property <SaverOption> option;
     callback toggle(string);
-    height: 12px + 21px + 2px + root.option.note-lines * 18px + 12px;
+    height: toggle-layout.preferred-height;
     border-radius: (10px) * Theme.rk;
     background: toggle-touch.has-hover ? Theme.hover : transparent;
     toggle-touch := TouchArea {
@@ -3134,7 +3183,7 @@ component ToggleRow inherits Rectangle {
             root.toggle(root.option.key);
         }
     }
-    HorizontalLayout {
+    toggle-layout := HorizontalLayout {
         padding: 12px;
         spacing: 14px;
         VerticalLayout {
@@ -3148,12 +3197,11 @@ component ToggleRow inherits Rectangle {
                 height: 21px;
             }
 
-            Text {
+            if root.option.note != "": Text {
                 text: root.option.note;
                 color: Theme.dim;
                 font-size: 13px;
                 wrap: word-wrap;
-                height: root.option.note-lines * 18px;
             }
         }
 
@@ -3177,22 +3225,12 @@ component ToggleRow inherits Rectangle {
     }
 }
 
-component SettingsCard inherits Rectangle {
-    background: Theme.raised;
-    border-radius: (14px) * Theme.rk;
-    height: card-body.preferred-height;
-    card-body := VerticalLayout {
-        padding: 4px;
-        @children
-    }
-}
-
 // Best messages: a 20..=100 % slider in 5 % steps, for mouse, finger and pen.
 component BmSlider inherits Rectangle {
-    in property <int> value: 100;
-    in property <int> minimum: 20;
-    in property <int> maximum: 100;
-    in property <int> step: 5;
+    in property <float> value: 100;
+    in property <float> minimum: 20;
+    in property <float> maximum: 100;
+    in property <float> step: 5;
     callback changed-value(float);
     property <float> span: root.maximum - root.minimum;
     property <length> knob: 18px;
@@ -3243,6 +3281,280 @@ component BmSlider inherits Rectangle {
         }
     }
 }
+
+component SwitchKnob inherits Rectangle {
+    in property <bool> on;
+    width: 34px;
+    height: 18px;
+    border-radius: (9px) * Theme.rk;
+    background: root.on ? Theme.accent : Theme.input;
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: (6px) * Theme.rk;
+        background: root.on ? white : Theme.dim;
+    }
+}
+
+// A plugin in Settings → Plugins: name, version, author, what it does, its
+// switch; "Настройки" and "Удалить" under it.
+component PluginRow inherits Rectangle {
+    in property <PluginItem> p;
+    callback toggle(string);
+    callback open(string);
+    callback delete(string);
+    height: plugin-layout.preferred-height;
+    plugin-layout := VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.p.name;
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.p.version != "" ? root.p.version : "";
+                        color: Theme.dim;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                }
+                if root.p.author != "": Text {
+                    text: @tr("Author: {}", root.p.author);
+                    color: Theme.dim;
+                    font-size: 12px;
+                }
+                if root.p.description != "": Text {
+                    text: root.p.description;
+                    color: Theme.dim;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                if root.p.error != "": Text {
+                    text: @tr("Error: {}", root.p.error);
+                    color: Theme.danger;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Rectangle {
+                    width: 34px;
+                    height: 18px;
+                    plugin-switch-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.toggle(root.p.id);
+                        }
+                    }
+                    SwitchKnob {
+                        on: root.p.enabled;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            if root.p.has-settings: Button {
+                kind: "ghost";
+                text: @tr("Settings");
+                enabled: root.p.enabled;
+                clicked => {
+                    root.open(root.p.id);
+                }
+            }
+            Button {
+                kind: "ghost";
+                text: @tr("Delete");
+                clicked => {
+                    root.delete(root.p.id);
+                }
+            }
+        }
+    }
+}
+
+// One line of a plugin's settings page.
+component PluginSettingRow inherits Rectangle {
+    in property <PluginSetting> s;
+    callback set-bool(string);
+    callback set-number(string, float);
+    callback set-text(string, string);
+    callback button(string);
+    height: setting-layout.preferred-height;
+    border-radius: (10px) * Theme.rk;
+    background: root.s.kind == "switch" && setting-touch.has-hover ? Theme.hover : transparent;
+    setting-touch := TouchArea {
+        enabled: root.s.kind == "switch";
+        mouse-cursor: root.s.kind == "switch" ? pointer : default;
+        clicked => {
+            root.set-bool(root.s.key);
+        }
+    }
+    setting-layout := VerticalLayout {
+        padding: 12px;
+        padding-top: root.s.kind == "header" ? 16px : 12px;
+        padding-bottom: root.s.kind == "header" ? 4px : 12px;
+        spacing: 6px;
+        if root.s.kind == "header": Text {
+            text: root.s.title;
+            color: Theme.accent;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        if root.s.kind != "header" && root.s.kind != "button": HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: root.s.title;
+                    color: Theme.text;
+                    font-size: 15px;
+                    wrap: word-wrap;
+                }
+                if root.s.kind != "text" && root.s.note != "": Text {
+                    text: root.s.note;
+                    color: Theme.dim;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+            if root.s.kind == "switch": VerticalLayout {
+                alignment: center;
+                SwitchKnob {
+                    on: root.s.on;
+                }
+            }
+            if root.s.kind == "slider": Text {
+                text: round(root.s.value) + root.s.suffix;
+                color: Theme.accent;
+                font-size: 15px;
+                font-weight: 600;
+            }
+        }
+        if root.s.kind == "slider": BmSlider {
+            value: root.s.value;
+            minimum: root.s.min;
+            maximum: root.s.max;
+            step: max(1, root.s.step);
+            changed-value(v) => {
+                root.set-number(root.s.key, v);
+            }
+        }
+        if root.s.kind == "text": Text {
+            text: root.s.text != "" ? root.s.text : root.s.note;
+            color: Theme.dim;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        if root.s.kind == "input": Rectangle {
+            height: max(36px, setting-input.preferred-height + 14px);
+            background: Theme.input;
+            border-width: 1px;
+            border-color: setting-input.has-focus ? Theme.accent : Theme.border;
+            border-radius: (8px) * Theme.rk;
+            setting-input := TextInput {
+                x: 10px;
+                y: 7px;
+                width: parent.width - 20px;
+                text: root.s.text;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.text;
+                font-size: 14px;
+                // Saved on every change: a plugin reads it at once.
+                edited => {
+                    root.set-text(root.s.key, self.text);
+                }
+            }
+        }
+        if root.s.kind == "button": HorizontalLayout {
+            alignment: start;
+            Button {
+                kind: "ghost";
+                text: root.s.title;
+                clicked => {
+                    root.button(root.s.key);
+                }
+            }
+        }
+    }
+}
+
+// A result of the settings search.
+component SearchRow inherits Rectangle {
+    in property <SettingHit> h;
+    callback pick(SettingHit);
+    height: search-layout.preferred-height;
+    border-radius: (10px) * Theme.rk;
+    background: search-touch.has-hover ? Theme.hover : transparent;
+    search-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.pick(root.h);
+        }
+    }
+    search-layout := HorizontalLayout {
+        padding: 12px;
+        spacing: 14px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.h.title;
+                color: Theme.text;
+                font-size: 15px;
+                wrap: word-wrap;
+            }
+            if root.h.note != "": Text {
+                text: root.h.note;
+                color: Theme.dim;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.h.place;
+                color: Theme.accent;
+                font-size: 12px;
+            }
+        }
+        if root.h.kind == "option" || root.h.kind == "plugin": VerticalLayout {
+            alignment: center;
+            SwitchKnob {
+                on: root.h.on;
+            }
+        }
+    }
+}
+
+component SettingsCard inherits Rectangle {
+    background: Theme.raised;
+    border-radius: (14px) * Theme.rk;
+    height: card-body.preferred-height;
+    card-body := VerticalLayout {
+        padding: 4px;
+        @children
+    }
+}
+
 
 component SettingsPanel inherits Rectangle {
     in-out property <string> page: "main";
@@ -3297,6 +3609,29 @@ component SettingsPanel inherits Rectangle {
     callback zoom-ui(length);
     callback close();
     callback toggle(string);
+    // Plugins (Settings → Plugins and a plugin's own page)
+    in property <[PluginItem]> plugin-items;
+    in property <[PluginSetting]> plugin-settings;
+    in property <string> plugin-page-title;
+    in property <string> plugin-open-id;
+    in property <string> plugins-folder;
+    callback plugin-toggle(string);
+    callback plugin-open(string);
+    callback plugin-delete(string);
+    callback plugin-install();
+    callback plugin-folder();
+    callback plugin-reload();
+    callback plugin-set-bool(string, string);
+    callback plugin-set-number(string, string, float);
+    callback plugin-set-text(string, string, string);
+    callback plugin-button(string, string);
+    // The window's own buttons (Windows) stand over the header's right end.
+    in property <length> caption-w;
+    // Search over every setting
+    in-out property <string> search-text;
+    in property <[SettingHit]> search-hits;
+    callback search(string);
+    callback search-pick(SettingHit);
     // Best messages
     in property <int> bm-media-percent: 100;
     // Modules: whether "Best messages" and "Серые функции" are on (their
@@ -3327,7 +3662,7 @@ component SettingsPanel inherits Rectangle {
         background: Theme.raised;
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 12px;
+            padding-right: 12px + root.caption-w;
             spacing: 8px;
             Rectangle {
                 width: 40px;
@@ -3338,7 +3673,12 @@ component SettingsPanel inherits Rectangle {
                 back-touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
-                        if (root.page == "main") {
+                        if (root.search-text != "") {
+                            root.search-text = "";
+                            root.search("");
+                        } else if (root.page == "plugin") {
+                            root.page = "plugins";
+                        } else if (root.page == "main") {
                             root.close();
                         } else {
                             root.page = "main";
@@ -3355,11 +3695,64 @@ component SettingsPanel inherits Rectangle {
             }
 
             Text {
-                text: root.page == "modules" ? @tr("Modules") : root.page == "notifications" ? @tr("Notifications") : root.page == "data" ? @tr("Data and Storage") : root.page == "general" ? @tr("General") : root.page == "about" ? @tr("About") : root.page == "passcode" ? @tr("Passcode") : @tr("Settings");
+                text: root.search-text != "" ? @tr("Search") : root.page == "plugins" ? @tr("Plugins") : root.page == "plugin" ? root.plugin-page-title : root.page == "notifications" ? @tr("Notifications") : root.page == "data" ? @tr("Data and Storage") : root.page == "general" ? @tr("General") : root.page == "about" ? @tr("About") : root.page == "passcode" ? @tr("Passcode") : @tr("Settings");
                 color: Theme.text;
                 font-size: 18px;
                 font-weight: 600;
                 vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            // Search over every setting, Ogram's and the plugins'.
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: min(320px, root.width * 0.4);
+                    height: 34px;
+                    background: Theme.input;
+                    border-width: 1px;
+                    border-color: settings-search.has-focus ? Theme.accent : Theme.border;
+                    border-radius: (17px) * Theme.rk;
+                    if settings-search.text == "": Text {
+                        x: 12px;
+                        height: parent.height;
+                        text: @tr("Search settings");
+                        color: Theme.dim;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
+                    settings-search := TextInput {
+                        x: 12px;
+                        width: parent.width - 40px;
+                        height: parent.height;
+                        single-line: true;
+                        vertical-alignment: center;
+                        font-size: 14px;
+                        color: Theme.text;
+                        text <=> root.search-text;
+                        edited => {
+                            root.search(self.text);
+                        }
+                    }
+                    if settings-search.text != "": Rectangle {
+                        x: parent.width - 30px;
+                        width: 26px;
+                        clear-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.search-text = "";
+                                root.search("");
+                            }
+                        }
+                        Text {
+                            text: "×";
+                            color: clear-touch.has-hover ? Theme.text : Theme.dim;
+                            font-size: 16px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
             }
         }
     }
@@ -3379,9 +3772,12 @@ component SettingsPanel inherits Rectangle {
                 accept
             }
         }
+        // Settings fill the window; the list stays a readable column.
         body := VerticalLayout {
             width: parent.width;
             padding: 12px;
+            padding-left: max(12px, (parent.width - 760px) / 2);
+            padding-right: max(12px, (parent.width - 760px) / 2);
             spacing: 12px;
 
             // ---- Main page: profile, then the sections
@@ -3457,11 +3853,12 @@ component SettingsPanel inherits Rectangle {
                 }
 
                 SettingsRow {
-                    label: @tr("Modules");
+                    label: @tr("Plugins");
+                    value: root.plugin-items.length;
                     tint: #5aa9ff;
-                    icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
+                    icon: "M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3V3h7z";
                     clicked => {
-                        root.page = "modules";
+                        root.page = "plugins";
                     }
                 }
 
@@ -3732,87 +4129,81 @@ component SettingsPanel inherits Rectangle {
             }
 
             // ---- Toggle pages: the options of this group
-            // Modules: every extra of Ogram on its own switch, its options
-            // under it while it is on.
-            if root.page == "modules": SettingsCard {
-                for option in root.options: ToggleRow {
-                    visible: option.key == "modBest" || (root.mod-best && option.group == "best");
-                    height: self.visible ? self.preferred-height : 0;
-                    option: option;
-                    toggle(key) => {
-                        root.toggle(key);
-                    }
+            // Plugins: every extra of Ogram is a *.plugin file in the folder.
+            if root.page == "plugins": VerticalLayout {
+                spacing: 12px;
+                Text {
+                    text: @tr("Every extra of Ogram is a separate plugin file. Turn a plugin off to get the plain behaviour back, delete it to remove it, or install a new one from a file.");
+                    color: Theme.dim;
+                    font-size: 13px;
+                    wrap: word-wrap;
                 }
-            }
-            if root.page == "modules" && root.mod-best: SettingsCard {
-                VerticalLayout {
-                    padding: 12px;
+                HorizontalLayout {
                     spacing: 8px;
-                    HorizontalLayout {
-                        Text {
-                            text: @tr("Media size");
-                            color: Theme.text;
-                            font-size: 15px;
-                            horizontal-stretch: 1;
-                        }
-                        Text {
-                            text: root.bm-media-percent + " %";
-                            color: Theme.accent;
-                            font-size: 15px;
-                            font-weight: 600;
+                    alignment: start;
+                    Button {
+                        text: @tr("Install from file");
+                        clicked => {
+                            root.plugin-install();
                         }
                     }
-                    BmSlider {
-                        value: root.bm-media-percent;
-                        changed-value(v) => {
-                            root.set-bm-media-percent(v);
+                    Button {
+                        kind: "ghost";
+                        text: @tr("Plugins folder");
+                        clicked => {
+                            root.plugin-folder();
                         }
                     }
-                    Text {
-                        text: @tr("The widest a single photo, video or GIF may be, or each album tile when they fill the free space. Captions stay wide.");
-                        color: Theme.dim;
-                        font-size: 13px;
-                        wrap: word-wrap;
+                    Button {
+                        kind: "ghost";
+                        text: @tr("Reload");
+                        clicked => {
+                            root.plugin-reload();
+                        }
+                    }
+                }
+                if root.plugins-folder != "": Text {
+                    text: root.plugins-folder;
+                    color: Theme.dim;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                if root.plugin-items.length == 0: Text {
+                    text: @tr("No plugins yet.");
+                    color: Theme.dim;
+                    font-size: 14px;
+                }
+                for plugin in root.plugin-items: SettingsCard {
+                    PluginRow {
+                        p: plugin;
+                        toggle(id) => {
+                            root.plugin-toggle(id);
+                        }
+                        open(id) => {
+                            root.plugin-open(id);
+                        }
+                        delete(id) => {
+                            root.plugin-delete(id);
+                        }
                     }
                 }
             }
-            if root.page == "modules": SettingsCard {
-                for option in root.options: ToggleRow {
-                    visible: option.key == "bmWide";
-                    height: self.visible ? self.preferred-height : 0;
-                    option: option;
-                    toggle(k) => {
-                        root.toggle(k);
+
+            // One plugin's own settings, as its file declares them.
+            if root.page == "plugin": SettingsCard {
+                for setting in root.plugin-settings: PluginSettingRow {
+                    s: setting;
+                    set-bool(key) => {
+                        root.plugin-set-bool(root.plugin-open-id, key);
                     }
-                }
-            }
-            if root.page == "modules": SettingsCard {
-                for option in root.options: ToggleRow {
-                    visible: option.key == "bestTheme";
-                    height: self.visible ? self.preferred-height : 0;
-                    option: option;
-                    toggle(k) => {
-                        root.toggle(k);
+                    set-number(key, v) => {
+                        root.plugin-set-number(root.plugin-open-id, key, v);
                     }
-                }
-            }
-            if root.page == "modules": SettingsCard {
-                for option in root.options: ToggleRow {
-                    visible: option.key == "modTouch";
-                    height: self.visible ? self.preferred-height : 0;
-                    option: option;
-                    toggle(k) => {
-                        root.toggle(k);
+                    set-text(key, t) => {
+                        root.plugin-set-text(root.plugin-open-id, key, t);
                     }
-                }
-            }
-            if root.page == "modules": SettingsCard {
-                for option in root.options: ToggleRow {
-                    visible: option.key == "modGhost" || (root.mod-ghost && option.group == "ghost");
-                    height: self.visible ? self.preferred-height : 0;
-                    option: option;
-                    toggle(key) => {
-                        root.toggle(key);
+                    button(key) => {
+                        root.plugin-button(root.plugin-open-id, key);
                     }
                 }
             }
@@ -4106,6 +4497,54 @@ component SettingsPanel inherits Rectangle {
                                 root.open-url("https://slint.dev");
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // Search results over the page: Ogram's settings and the plugins'.
+    // Covers the page under the results.
+    if root.search-text != "": Rectangle {
+        y: 56px;
+        width: parent.width;
+        height: parent.height - 56px;
+        background: Theme.bg;
+        TouchArea { }
+    }
+    if root.search-text != "": search-flick := Flickable {
+        y: 56px;
+        width: parent.width;
+        height: parent.height - 56px;
+        content-height: search-body.preferred-height;
+        interactive: Input.touch;
+        Rectangle {
+            width: parent.width;
+            height: max(search-body.preferred-height, search-flick.height);
+            background: Theme.bg;
+            TouchArea {
+                scroll-event(event) => {
+                    search-flick.content-y = max(min(0px, search-flick.height - search-body.preferred-height), min(0px, search-flick.content-y + event.delta-y));
+                    accept
+                }
+            }
+        }
+        search-body := VerticalLayout {
+            width: parent.width;
+            padding: 12px;
+            padding-left: max(12px, (parent.width - 760px) / 2);
+            padding-right: max(12px, (parent.width - 760px) / 2);
+            spacing: 8px;
+            if root.search-hits.length == 0: Text {
+                text: @tr("Nothing found");
+                color: Theme.dim;
+                font-size: 14px;
+            }
+            if root.search-hits.length > 0: SettingsCard {
+                for hit in root.search-hits: SearchRow {
+                    h: hit;
+                    pick(h) => {
+                        root.search-pick(h);
                     }
                 }
             }
@@ -4406,6 +4845,29 @@ export component AppWindow inherits Window {
     in-out property <int> bm-media-percent: 100;
     in property <bool> mod-best: true;
     in property <bool> mod-ghost: false;
+    // Plugins (see plugins.rs)
+    in property <[PluginItem]> plugin-items;
+    in property <[PluginSetting]> plugin-settings;
+    in property <string> plugin-page-title;
+    in-out property <string> plugin-open-id;
+    in property <string> plugins-folder;
+    in property <[QuickToggle]> quick-toggles;
+    callback plugin-toggle(string);
+    callback plugin-open(string);
+    callback plugin-delete(string);
+    callback plugin-install();
+    callback plugin-folder();
+    callback plugin-reload();
+    callback plugin-set-bool(string, string);
+    callback plugin-set-number(string, string, float);
+    callback plugin-set-text(string, string, string);
+    callback plugin-button(string, string);
+    callback quick-toggle(string, string);
+    // The settings search
+    in-out property <string> settings-search;
+    in property <[SettingHit]> settings-hits;
+    callback search-settings(string);
+    callback settings-hit-pick(SettingHit);
     callback set-bm-media-percent(float);
     in-out property <bool> saver-open;
     callback open-saver();
@@ -6592,10 +7054,14 @@ export component AppWindow inherits Window {
                         }
                     }
 
+                    // Its own height, below the reply strip: with the strip
+                    // the row was as tall as the whole composer and its
+                    // bottom-aligned buttons slid under the window edge.
                     bar := HorizontalLayout {
                         x: parent.side;
                         y: parent.strip;
                         width: parent.content-w;
+                        height: parent.height - parent.strip;
                         padding-top: 8px;
                         padding-bottom: 8px;
                         spacing: 8px;
@@ -7584,6 +8050,35 @@ export component AppWindow inherits Window {
                 }
             }
 
+            // Plugins' switches (the ghost mode): flip without leaving the menu.
+            for q in root.quick-toggles: Rectangle {
+                height: max(44px, 44px * Theme.scale);
+                background: drawer-quick-touch.has-hover ? Theme.hover : transparent;
+                drawer-quick-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.quick-toggle(q.plugin, q.key);
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 16px;
+                    Text {
+                        text: q.title;
+                        color: q.on ? Theme.accent : Theme.text;
+                        font-size: 15px * Theme.scale;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        SwitchKnob {
+                            on: q.on;
+                        }
+                    }
+                }
+            }
+
             Rectangle {
                 vertical-stretch: 1;
             }
@@ -7599,42 +8094,6 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: drawer-bug-row.preferred-width + 12px;
-                        height: 26px;
-                        border-radius: (6px) * Theme.rk;
-                        background: drawer-bug-touch.has-hover ? Theme.hover : transparent;
-                        drawer-bug-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.drawer-open = false;
-                                root.open-link("https://github.com/Ovolsan/Ogram/issues");
-                            }
-                        }
-                        drawer-bug-row := HorizontalLayout {
-                            padding-left: 6px;
-                            padding-right: 6px;
-                            spacing: 5px;
-                            VerticalLayout {
-                                alignment: center;
-                                StrokeIcon {
-                                    size: 13px;
-                                    stroke-width: 1.7px;
-                                    tint: drawer-bug-touch.has-hover ? Theme.accent : Theme.dim;
-                                    commands: "M8 7l2-2M16 7l-2-2M9 7h6a3 3 0 0 1 3 3v4a6 6 0 0 1-12 0v-4a3 3 0 0 1 3-3zM12 10v9M3 10h3M3 14h3M4 18l2-1M21 10h-3M21 14h-3M20 18l-2-1";
-                                }
-                            }
-                            Text {
-                                text: @tr("Found a bug?");
-                                color: drawer-bug-touch.has-hover ? Theme.accent : Theme.dim;
-                                font-size: 12px;
-                                vertical-alignment: center;
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -7646,9 +8105,55 @@ export component AppWindow inherits Window {
         }
         x: 0;
         y: 0;
-        width: min(340px, root.width);
+        // The whole window, like a page of its own.
+        width: root.width;
         height: root.height;
+        caption-w: root.caption-w;
         page <=> root.settings-page;
+        plugin-items: root.plugin-items;
+        plugin-settings: root.plugin-settings;
+        plugin-page-title: root.plugin-page-title;
+        plugin-open-id: root.plugin-open-id;
+        plugins-folder: root.plugins-folder;
+        plugin-toggle(id) => {
+            root.plugin-toggle(id);
+        }
+        plugin-open(id) => {
+            root.plugin-open-id = id;
+            root.plugin-open(id);
+        }
+        plugin-delete(id) => {
+            root.plugin-delete(id);
+        }
+        plugin-install => {
+            root.plugin-install();
+        }
+        plugin-folder => {
+            root.plugin-folder();
+        }
+        plugin-reload => {
+            root.plugin-reload();
+        }
+        plugin-set-bool(id, key) => {
+            root.plugin-set-bool(id, key);
+        }
+        plugin-set-number(id, key, v) => {
+            root.plugin-set-number(id, key, v);
+        }
+        plugin-set-text(id, key, t) => {
+            root.plugin-set-text(id, key, t);
+        }
+        plugin-button(id, key) => {
+            root.plugin-button(id, key);
+        }
+        search-text <=> root.settings-search;
+        search-hits: root.settings-hits;
+        search(text) => {
+            root.search-settings(text);
+        }
+        search-pick(hit) => {
+            root.settings-hit-pick(hit);
+        }
         name: root.me-name;
         phone: root.me-phone;
         username: root.me-username;
@@ -9121,7 +9626,7 @@ export component AppWindow inherits Window {
                 y: 12px;
                 width: parent.width - 24px;
                 height: parent.height - 24px;
-                viewport-height: eh-col.preferred-height;
+                content-height: eh-col.preferred-height;
                 eh-col := VerticalLayout {
                     width: parent.width;
                     spacing: 10px;

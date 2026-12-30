@@ -51,6 +51,7 @@ mod layout_shot;
 mod calendar;
 mod frame;
 mod ghost;
+mod plugins;
 mod touch;
 mod video;
 
@@ -449,6 +450,7 @@ fn main() {
     frame::wire(&ui);
     calendar::wire(&ui);
     ghost::apply();
+    plugins::wire(&ui);
     passcode::wire(&ui);
     phone::wire(&ui);
     signin::wire(&ui);
@@ -1734,6 +1736,10 @@ impl App {
         // messages of the album keep empty rows.
         let album = self.album(index);
         if album.start != index {
+            return MessageItem { id: self.messages[index].id, hidden: true, ..Default::default() };
+        }
+        // A plugin hides it (message filter, shadow ban): an empty row.
+        if plugins::hides(&self.messages[index]) {
             return MessageItem { id: self.messages[index].id, hidden: true, ..Default::default() };
         }
         let parts: Vec<&MessageRow> = self.messages[album.clone()].iter().collect();
