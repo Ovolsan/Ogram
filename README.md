@@ -2,7 +2,7 @@
 
 <img src="native/icons/icon.png" width="120" alt="Oxigram logo">
 
-# Oxigram
+# Ogram
 
 **A native Telegram desktop client in Rust that runs in a few dozen MB of RAM.**<br>
 Rust talks MTProto directly and draws its own window. No TDLib, no Electron, no WebView, no Qt.
