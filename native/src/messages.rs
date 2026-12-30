@@ -76,6 +76,7 @@ pub(crate) fn message_action(id: i32, name: SharedString) {
             }
         }
         "edit" => start_edit(&row),
+        "edit-history" => crate::ghost::show_edits(row.id),
         "pin" => {
             let peer = row.peer_id;
             run(

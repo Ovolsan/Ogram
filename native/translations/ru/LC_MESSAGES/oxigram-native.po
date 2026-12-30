@@ -2544,3 +2544,30 @@ msgstr "Сб"
 
 msgid "Su"
 msgstr "Вс"
+
+msgid "A message someone deletes stays in the chat, marked «deleted». Kept from the moment this is on, only on this computer."
+msgstr "Удалённое собеседником сообщение остаётся в чате с пометкой «удалено». Сохраняется с момента включения и только на этом компьютере."
+
+msgid "Edit history"
+msgstr "История изменений"
+
+msgid "Keep deleted messages"
+msgstr "Сохранять удалённые сообщения"
+
+msgid "Keep edit history"
+msgstr "Сохранять историю изменений"
+
+msgid "No earlier versions were kept"
+msgstr "Прежние версии не сохранены"
+
+msgid "Now"
+msgstr "Сейчас"
+
+msgid "The earlier texts of edited messages are kept: «Edit history» in the message menu shows them."
+msgstr "Прежние тексты изменённых сообщений сохраняются, их показывает «История изменений» в меню сообщения."
+
+msgid "Until {}"
+msgstr "До {}"
+
+msgid "deleted"
+msgstr "удалено"

@@ -623,11 +623,22 @@ fn ogram_shot() {
             text: "Код для входа в Telegram: 532474. Не давайте код никому, даже если его требуют от имени Telegram!".into(),
             time: "20:30".into(),
             wide: true,
+            deleted: i == 1,
+            edited: i == 2,
             ..Default::default()
         })
         .collect();
     ui.set_messages(ModelRc::new(VecModel::from(messages)));
     save(&window, width, height, &dir.join("ogram-chat.png"));
+
+    let versions = vec![
+        crate::EditVersion { when: "До 26 декабря, 20:31".into(), text: "Код для входа: 532474".into() },
+        crate::EditVersion { when: "Сейчас".into(), text: "Код для входа в Telegram: 532474. Не давайте код никому!".into() },
+    ];
+    ui.set_edit_versions(ModelRc::new(VecModel::from(versions)));
+    ui.set_edit_history_open(true);
+    save(&window, width, height, &dir.join("ogram-edits.png"));
+    ui.set_edit_history_open(false);
 
     ui.set_picker_open(true);
     save(&window, width, height, &dir.join("ogram-emoji.png"));
@@ -644,7 +655,7 @@ fn ogram_shot() {
 
     let settings = crate::settings::Settings { mod_ghost: true, ..Default::default() };
     ui.set_saver_options(ModelRc::new(VecModel::from(settings.options())));
-    ui.set_mod_best(true);
+    ui.set_mod_best(false);
     ui.set_mod_ghost(true);
     ui.set_settings_page("modules".into());
     ui.set_settings_open(true);

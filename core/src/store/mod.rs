@@ -3,6 +3,7 @@
 
 pub mod chats;
 pub mod crypt;
+pub mod kept;
 pub mod session;
 
 use std::path::Path;
@@ -34,6 +35,7 @@ pub fn open(path: impl AsRef<Path>) -> rusqlite::Result<Db> {
         }
     };
     migrate(&mut conn)?;
+    kept::ensure(&conn)?;
     Ok(Arc::new(Mutex::new(conn)))
 }
 

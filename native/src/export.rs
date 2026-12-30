@@ -551,6 +551,7 @@ mod tests {
             waveform: Vec::new(),
             track: String::new(),
             buttons: Vec::new(),
+            deleted: false,
             grouped_id: None,
             reply_to_id: None,
             entities: Vec::new(),

@@ -17,9 +17,50 @@ pub fn go_offline() {
     run(async move { actions::set_offline(tg()).await }, |_| {});
 }
 
+/// Hands the switches the core acts on (deleted messages, edit history).
+pub fn apply() {
+    let (deleted, edits) =
+        with_app(|app| (app.settings.ghost_keeps_deleted(), app.settings.ghost_keeps_edits())).unwrap_or((false, false));
+    oxigram_core::ghost::set(deleted, edits);
+}
+
 /// The module or one of its switches changed.
 pub fn changed() {
+    apply();
     go_offline();
+}
+
+/// Whether a deletion Telegram reports leaves the message in the chat.
+pub fn keeps_deleted() -> bool {
+    oxigram_core::ghost::keeps_deleted()
+}
+
+/// "История изменений": the earlier texts of message `id` in a window.
+pub fn show_edits(id: i32) {
+    let Some(Some((peer, current))) =
+        with_app(|app| Some((app.chat?, app.messages.iter().find(|m| m.id == id)?.text.clone())))
+    else {
+        return;
+    };
+    run(async move { oxigram_core::chats::edit_history(tg(), peer, id).await }, move |found| {
+        let Some(ui) = crate::ui() else { return };
+        match found {
+            Ok(versions) if !versions.is_empty() => {
+                let mut rows: Vec<crate::EditVersion> = versions
+                    .into_iter()
+                    .map(|(at, text)| crate::EditVersion {
+                        when: oxigram_core::tr!("Until {}", crate::format::day_time(at)).into(),
+                        text: text.into(),
+                    })
+                    .collect();
+                rows.push(crate::EditVersion { when: oxigram_core::tr!("Now").into(), text: current.into() });
+                ui.set_edit_versions(slint::ModelRc::new(slint::VecModel::from(rows)));
+                ui.set_edit_history_open(true);
+            }
+            Ok(_) => crate::menus::toast(oxigram_core::tr!("No earlier versions were kept")),
+            Err(err) => crate::menus::toast(crate::format::error(&err)),
+        }
+    });
 }
 
 /// After a message, a file or a vote went out: Telegram shows "в сети"

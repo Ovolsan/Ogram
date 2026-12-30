@@ -54,6 +54,11 @@ pub fn time(unix: i64) -> String {
     local(unix).map(|t| t.format("%H:%M").to_string()).unwrap_or_default()
 }
 
+/// "November 15, 14:05": the day (as in the chat's day pills) and the time.
+pub fn day_time(unix: i64) -> String {
+    format!("{}, {}", day(unix), time(unix))
+}
+
 /// Time for today, a short date otherwise: the dialog list convention.
 pub fn list_date(unix: i64) -> String {
     if unix == 0 {

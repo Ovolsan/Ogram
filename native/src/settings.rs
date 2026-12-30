@@ -128,6 +128,12 @@ pub struct Settings {
     /// "в сети".
     #[serde(rename = "ghostOffline")]
     pub ghost_offline: bool,
+    /// Ghost: a message deleted by someone else stays, marked «удалено».
+    #[serde(rename = "ghostKeepDeleted")]
+    pub ghost_keep_deleted: bool,
+    /// Ghost: the earlier texts of edited messages are kept.
+    #[serde(rename = "ghostKeepEdits")]
+    pub ghost_keep_edits: bool,
 }
 
 impl Settings {
@@ -152,6 +158,12 @@ impl Settings {
     }
     pub fn ghost_stays_offline(&self) -> bool {
         self.mod_ghost && self.ghost_offline
+    }
+    pub fn ghost_keeps_deleted(&self) -> bool {
+        self.mod_ghost && self.ghost_keep_deleted
+    }
+    pub fn ghost_keeps_edits(&self) -> bool {
+        self.mod_ghost && self.ghost_keep_edits
     }
 }
 
@@ -200,6 +212,8 @@ impl Default for Settings {
             mod_ghost: false,
             ghost_no_read: true,
             ghost_offline: true,
+            ghost_keep_deleted: true,
+            ghost_keep_edits: true,
         }
     }
 }
@@ -256,6 +270,8 @@ impl Settings {
             "modGhost" => &mut self.mod_ghost,
             "ghostNoRead" => &mut self.ghost_no_read,
             "ghostOffline" => &mut self.ghost_offline,
+            "ghostKeepDeleted" => &mut self.ghost_keep_deleted,
+            "ghostKeepEdits" => &mut self.ghost_keep_edits,
             _ => return None,
         })
     }
@@ -288,6 +304,8 @@ impl Settings {
             ("modGhost", tr!("Grey functions"), tr!("Ghost mode: reading and being online without others knowing.")),
             ("ghostNoRead", tr!("Do not mark chats read"), tr!("Opening a chat does not send «read»: the sender keeps one check mark. «Mark as read» in the chat menu still works.")),
             ("ghostOffline", tr!("Stay offline"), tr!("After each sent message Ogram tells Telegram you went offline, so «online» is not shown.")),
+            ("ghostKeepDeleted", tr!("Keep deleted messages"), tr!("A message someone deletes stays in the chat, marked «deleted». Kept from the moment this is on, only on this computer.")),
+            ("ghostKeepEdits", tr!("Keep edit history"), tr!("The earlier texts of edited messages are kept: «Edit history» in the message menu shows them.")),
         ];
         rows.into_iter()
             .map(|(key, title, note)| SaverOption {
@@ -311,7 +329,7 @@ fn group(key: &str) -> &'static str {
         // The modules page: each module's switch, then its own options.
         "modBest" | "bmWide" | "bestTheme" | "modTouch" | "modGhost" => "modules",
         "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => "best",
-        "ghostNoRead" | "ghostOffline" => "ghost",
+        "ghostNoRead" | "ghostOffline" | "ghostKeepDeleted" | "ghostKeepEdits" => "ghost",
         _ => "data",
     }
 }
@@ -432,7 +450,7 @@ pub fn wire(window: &AppWindow) {
                 with_app(|app| app.refresh_all_rows());
             }
             "modTouch" => crate::touch::set_enabled(on),
-            "modGhost" | "ghostOffline" => crate::ghost::changed(),
+            "modGhost" | "ghostOffline" | "ghostKeepDeleted" | "ghostKeepEdits" => crate::ghost::changed(),
             // Best messages: geometry of every bubble changes.
             "modBest" | "bmWide" | "bmHideAvatarsChats" | "bmHideAvatarsChannels" | "bmSenderOnMedia" | "bmFillAlbum" => {
                 if let Some(ui) = ui() {

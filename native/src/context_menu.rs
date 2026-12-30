@@ -136,8 +136,12 @@ pub fn wire(ui: &AppWindow) {
             items.push(entry("copy", &tr!("Copy Text"), COPY));
             items.push(entry("select", &tr!("Select Text"), SELECT));
         }
-        if can_post && m.outgoing && m.kind == "text" {
+        if can_post && m.outgoing && m.kind == "text" && !m.deleted {
             items.push(entry("edit", &tr!("Edit"), EDIT));
+        }
+        // Grey functions: the earlier texts kept for an edited message.
+        if m.edited && oxigram_core::ghost::keeps_edits() {
+            items.push(entry("edit-history", &tr!("Edit history"), EDIT));
         }
         if can_post {
             items.push(entry("pin", &tr!("Pin"), PIN));

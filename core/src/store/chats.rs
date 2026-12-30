@@ -58,7 +58,7 @@ pub struct Presence {
     pub at: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MessageRow {
     pub id: i32,
@@ -88,11 +88,11 @@ pub struct MessageRow {
     /// `DocumentAttributeAudio.waveform`). The Tauri front end ignores it.
     /// Not cached: the database is shared with installed Tauri builds, whose
     /// positional INSERT breaks on extra columns; fresh history brings it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waveform: Vec<u8>,
     /// Audio files: "performer — title" when the tags carry them (not cached
     /// either, see `waveform`).
-    #[serde(skip_serializing_if = "String::is_empty")]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub track: String,
     /// Messages sharing this value form one album.
     pub grouped_id: Option<String>,
@@ -111,6 +111,10 @@ pub struct MessageRow {
     /// cached either (see `waveform`); fresh history brings them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub buttons: Vec<Vec<InlineButton>>,
+    /// Kept after Telegram reported it deleted (grey functions, see
+    /// `store::kept`). Never set on rows from the network.
+    #[serde(default)]
+    pub deleted: bool,
 }
 
 /// An inline button.
@@ -551,6 +555,44 @@ pub fn delete_messages(
     tx.commit()
 }
 
+/// The columns `MESSAGE_COLUMNS` selects, as a row.
+pub(crate) fn message_from_sql(row: &rusqlite::Row<'_>) -> rusqlite::Result<MessageRow> {
+    Ok(MessageRow {
+        id: row.get(0)?,
+        peer_id: row.get(1)?,
+        sender_id: row.get(2)?,
+        sender_name: row.get(3)?,
+        date: row.get(4)?,
+        text: row.get(5)?,
+        kind: row.get(6)?,
+        outgoing: row.get(7)?,
+        edited: row.get(8)?,
+        image_w: row.get(9)?,
+        image_h: row.get(10)?,
+        file_name: row.get(11)?,
+        file_size: row.get(12)?,
+        playable: row.get(13)?,
+        grouped_id: row.get(14)?,
+        reactions: decode_reactions(&row.get::<_, String>(15)?),
+        reply_to_id: row.get(16)?,
+        entities: serde_json::from_str(&row.get::<_, String>(17)?).unwrap_or_default(),
+        web: row
+            .get::<_, Option<String>>(18)?
+            .and_then(|text| serde_json::from_str(&text).ok()),
+        duration: row.get(19)?,
+        comments: row.get(20)?,
+        waveform: Vec::new(),
+        sender_photo: None,
+        track: String::new(),
+        buttons: Vec::new(),
+        deleted: false,
+    })
+}
+
+/// The cached columns of a message, in the order `message_from_sql` reads.
+pub(crate) const MESSAGE_COLUMNS: &str = "id, peer_id, sender_id, dec(sender_name), date, dec(text), kind, outgoing, edited,
+                image_w, image_h, dec(file_name), file_size, playable, grouped_id, reactions, reply_to_id, dec(entities), dec(web), duration, comments";
+
 /// Newest first, like the network API.
 pub fn load_messages(
     conn: &Connection,
@@ -563,41 +605,8 @@ pub fn load_messages(
                 image_w, image_h, dec(file_name), file_size, playable, grouped_id, reactions, reply_to_id, dec(entities), dec(web), duration, comments
          FROM messages WHERE peer_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3",
     )?;
-    stmt.query_map(
-        params![peer_id, before_id.unwrap_or(i32::MAX), limit as i64],
-        |row| {
-            Ok(MessageRow {
-                id: row.get(0)?,
-                peer_id: row.get(1)?,
-                sender_id: row.get(2)?,
-                sender_name: row.get(3)?,
-                date: row.get(4)?,
-                text: row.get(5)?,
-                kind: row.get(6)?,
-                outgoing: row.get(7)?,
-                edited: row.get(8)?,
-                image_w: row.get(9)?,
-                image_h: row.get(10)?,
-                file_name: row.get(11)?,
-                file_size: row.get(12)?,
-                playable: row.get(13)?,
-                grouped_id: row.get(14)?,
-                reactions: decode_reactions(&row.get::<_, String>(15)?),
-                reply_to_id: row.get(16)?,
-                entities: serde_json::from_str(&row.get::<_, String>(17)?).unwrap_or_default(),
-                web: row
-                    .get::<_, Option<String>>(18)?
-                    .and_then(|text| serde_json::from_str(&text).ok()),
-                duration: row.get(19)?,
-                comments: row.get(20)?,
-                waveform: Vec::new(),
-                sender_photo: None,
-                track: String::new(),
-                buttons: Vec::new(),
-            })
-        },
-    )?
-    .collect()
+    stmt.query_map(params![peer_id, before_id.unwrap_or(i32::MAX), limit as i64], message_from_sql)?
+        .collect()
 }
 
 #[cfg(test)]
@@ -656,6 +665,7 @@ mod tests {
             waveform: Vec::new(),
             track: String::new(),
             buttons: Vec::new(),
+            deleted: false,
         }
     }
 

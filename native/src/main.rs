@@ -448,6 +448,7 @@ fn main() {
     update::wire(&ui);
     frame::wire(&ui);
     calendar::wire(&ui);
+    ghost::apply();
     passcode::wire(&ui);
     phone::wire(&ui);
     signin::wire(&ui);
@@ -1903,6 +1904,7 @@ impl App {
             service,
             day: if new_day { format::day(m.date).into() } else { SharedString::new() },
             edited: m.edited,
+            deleted: m.deleted,
             joined,
             tail,
             can_edit: m.outgoing && m.kind == "text",
@@ -1994,6 +1996,16 @@ impl App {
 
     /// Takes messages out of the open chat; a view at the bottom stays there
     /// (otherwise it would jump as the list gets shorter).
+    /// Keeps the rows of `ids` and marks them «удалено» (grey functions).
+    fn mark_deleted(&mut self, ids: &[i32]) {
+        for index in 0..self.messages.len() {
+            if ids.contains(&self.messages[index].id) && !self.messages[index].deleted {
+                self.messages[index].deleted = true;
+                self.refresh_row(index);
+            }
+        }
+    }
+
     pub(crate) fn remove_ids(&mut self, ids: &[i32]) {
         let stick = self.ui.upgrade().is_some_and(|ui| ui.get_stick_bottom());
         let mut removed = false;
@@ -2097,7 +2109,16 @@ impl App {
                 UiEvent::Deleted { peer_id, ids } => {
                     let here = peer_id.is_none_or(|peer| self.chat == Some(peer));
                     if here {
-                        self.remove_ids(&ids);
+                        // Grey functions: someone else's deletion leaves the
+                        // message, marked «удалено».
+                        if ghost::keeps_deleted() {
+                            let (others, own): (Vec<i32>, Vec<i32>) =
+                                ids.iter().partition(|id| !oxigram_core::ghost::is_own_delete(peer_id, **id));
+                            self.mark_deleted(&others);
+                            self.remove_ids(&own);
+                        } else {
+                            self.remove_ids(&ids);
+                        }
                     }
                 }
                 UiEvent::ReadOutbox { peer_id, max_id } => {

@@ -237,6 +237,8 @@ pub async fn delete_messages(
 ) -> Result<(), UiError> {
     let handles = tg.handles().await?;
     let peer = resolve_peer(&handles, peer_id).await?;
+    // The user's own deletions are not kept by the grey functions.
+    crate::ghost::note_own_delete(peer_id, ids);
     if peer.id.kind() == PeerKind::Channel {
         handles.client.delete_messages(peer, ids).await?;
     } else {
@@ -246,7 +248,10 @@ pub async fn delete_messages(
         };
         handles.client.invoke(&request).await?;
     }
-    with_db(&handles.db, |conn| cache::delete_messages(conn, Some(peer_id), ids))?;
+    with_db(&handles.db, |conn| {
+        crate::store::kept::forget_deleted(conn, peer_id, ids)?;
+        cache::delete_messages(conn, Some(peer_id), ids)
+    })?;
     Ok(())
 }
 

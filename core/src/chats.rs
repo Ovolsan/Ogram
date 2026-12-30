@@ -106,7 +106,21 @@ pub async fn cached_history(
 ) -> Result<Vec<MessageRow>, UiError> {
     let Handles { db, .. } = tg.handles().await?;
     let limit = limit.clamp(1, MAX_HISTORY_PAGE);
-    with_db(&db, |conn| cache::load_messages(conn, peer_id, before_id, limit))
+    with_db(&db, |conn| {
+        let mut rows = cache::load_messages(conn, peer_id, before_id, limit)?;
+        if crate::ghost::keeps_deleted() {
+            let lower = if rows.len() < limit { 0 } else { rows.iter().map(|r| r.id).min().unwrap_or(0) };
+            crate::store::kept::merge_deleted(conn, peer_id, lower, before_id.unwrap_or(i32::MAX), &mut rows)?;
+        }
+        Ok(rows)
+    })
+}
+
+/// Earlier texts of an edited message, oldest first: (when it changed,
+/// the text it had). Empty when nothing was kept.
+pub async fn edit_history(tg: &Telegram, peer_id: i64, id: i32) -> Result<Vec<(i64, String)>, UiError> {
+    let Handles { db, .. } = tg.handles().await?;
+    with_db(&db, |conn| crate::store::kept::edits(conn, peer_id, id))
 }
 
 /// Fetches messages older than `before_id` from Telegram, newest first, and
@@ -129,9 +143,16 @@ pub async fn history(
     while let Some(message) = iter.next().await? {
         rows.push(message_row(&message, peer_id));
     }
+    let mut rows = rows;
 
     with_db(&handles.db, |conn| {
-        cache::sync_history_page(conn, peer_id, before_id, limit, &rows)
+        cache::sync_history_page(conn, peer_id, before_id, limit, &rows)?;
+        // Grey functions: deleted messages kept earlier stand in their place.
+        if crate::ghost::keeps_deleted() {
+            let lower = if rows.len() < limit { 0 } else { rows.iter().map(|r| r.id).min().unwrap_or(0) };
+            crate::store::kept::merge_deleted(conn, peer_id, lower, before_id.unwrap_or(i32::MAX), &mut rows)?;
+        }
+        Ok(())
     })?;
     Ok(rows)
 }
@@ -1568,6 +1589,7 @@ pub fn message_row(message: &Message, peer_id: i64) -> MessageRow {
         waveform: info.waveform,
         track: info.track,
         buttons: buttons(message),
+        deleted: false,
         grouped_id: message.grouped_id().map(|id| id.to_string()),
         reply_to_id: message.reply_to_message_id(),
         entities: if message.action().is_some() {

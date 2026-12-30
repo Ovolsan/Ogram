@@ -336,6 +336,19 @@ fn apply(db: &Db, ui: &UiSink, update: Update) -> Option<UiEvent> {
         Update::MessageEdited(message) => {
             let peer_id = chats::dialog_id(message.peer_id());
             let row = chats::message_row(&message, peer_id);
+            // Grey functions: the text before the edit is kept.
+            if crate::ghost::keeps_edits() {
+                let at = message.edit_date().map_or_else(now, |d| d.as_second());
+                store(db, |conn| {
+                    if let Some(old) = crate::store::kept::cached_text(conn, peer_id, row.id)?
+                        && !old.is_empty()
+                        && old != row.text
+                    {
+                        crate::store::kept::save_edit(conn, peer_id, row.id, &old, at)?;
+                    }
+                    Ok(())
+                });
+            }
             store(db, |conn| cache::save_messages(conn, std::slice::from_ref(&row)));
             Some(UiEvent::Edited { message: row })
         }
@@ -345,6 +358,14 @@ fn apply(db: &Db, ui: &UiSink, update: Update) -> Option<UiEvent> {
                 .and_then(PeerId::channel)
                 .map(chats::dialog_id);
             let ids = deletion.into_messages();
+            // Grey functions: a copy stays, unless the user deleted it here.
+            if crate::ghost::keeps_deleted() {
+                let others: Vec<i32> =
+                    ids.iter().copied().filter(|id| !crate::ghost::is_own_delete(peer_id, *id)).collect();
+                if !others.is_empty() {
+                    store(db, |conn| crate::store::kept::keep_deleted(conn, peer_id, &others, now()).map(|_| ()));
+                }
+            }
             store(db, |conn| cache::delete_messages(conn, peer_id, &ids));
             Some(UiEvent::Deleted { peer_id, ids })
         }
@@ -467,4 +488,10 @@ fn store(db: &Db, write: impl FnOnce(&mut rusqlite::Connection) -> rusqlite::Res
     if let Ok(mut conn) = db.lock() {
         let _ = write(&mut conn);
     }
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }
