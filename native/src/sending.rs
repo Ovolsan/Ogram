@@ -87,6 +87,30 @@ struct Active {
     count: usize,
     finished: usize,
     name: String,
+    /// Best gallery: originals to move to the Recycle Bin once every file
+    /// is sent (path, size and change time when staged).
+    trash: Vec<Original>,
+    /// A group was not sent: the originals stay.
+    failed: bool,
+}
+
+#[derive(Clone)]
+struct Original {
+    path: PathBuf,
+    size: u64,
+    modified: Option<std::time::SystemTime>,
+}
+
+impl Original {
+    fn of(path: &std::path::Path) -> Option<Self> {
+        let meta = std::fs::metadata(path).ok()?;
+        Some(Self { path: path.to_path_buf(), size: meta.len(), modified: meta.modified().ok() })
+    }
+
+    /// The file is still the one that was sent.
+    fn unchanged(&self) -> bool {
+        Self::of(&self.path).is_some_and(|now| now.size == self.size && now.modified == self.modified)
+    }
 }
 
 #[derive(Default)]
@@ -111,7 +135,9 @@ fn st<R>(f: impl FnOnce(&mut State) -> R) -> R {
 pub fn wire(ui: &AppWindow) {
     ui.on_attach(pick_files);
     ui.on_send_remove(remove);
-    ui.on_send_go(go);
+    ui.on_send_go(|caption, compress| go_with(caption, compress, false));
+    ui.on_send_go_trash(|caption, compress| go_with(caption, compress, true));
+    ui.on_send_trash_only(trash_only);
     ui.on_send_cancel(cancel);
     ui.on_send_abort(abort);
     ui.on_paste_files(paste);
@@ -554,7 +580,7 @@ struct Job {
     thumb: Option<Vec<u8>>,
 }
 
-fn go(caption: SharedString, compress: bool) {
+fn go_with(caption: SharedString, compress: bool, trash: bool) {
     let caption = caption.to_string();
     if st(|s| s.send.is_some()) {
         crate::menus::toast(tr!("Wait for the sending to finish"));
@@ -579,6 +605,17 @@ fn go(caption: SharedString, compress: bool) {
         _ => None,
     };
     let files = st(|s| std::mem::take(&mut s.files));
+    let originals: Vec<Original> = if trash {
+        files
+            .iter()
+            .filter_map(|f| match &f.source {
+                Source::Path(path) => Original::of(path),
+                Source::Memory(_) => None,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
@@ -637,6 +674,8 @@ fn go(caption: SharedString, compress: bool) {
             count,
             finished: 0,
             name,
+            trash: originals,
+            failed: false,
         });
     });
     show_progress();
@@ -665,6 +704,11 @@ async fn send_all(peer: i64, caption: String, reply: Option<i32>, groups: Vec<Ve
                 let text = describe(&err);
                 actions::discard_uploads(tg(), &tokens);
                 post(move || {
+                    st(|s| {
+                        if let Some(active) = s.send.as_mut() {
+                            active.failed = true;
+                        }
+                    });
                     crate::menus::toast(&text);
                     group_done(&tokens);
                 });
@@ -791,10 +835,74 @@ fn show_progress() {
 }
 
 fn finish() {
-    st(|s| s.send = None);
+    let done = st(|s| s.send.take());
     if let Some(ui) = ui() {
         ui.set_sending_active(false);
     }
+    if let Some(active) = done
+        && !active.failed
+        && !active.trash.is_empty()
+    {
+        to_trash(active.trash);
+    }
+}
+
+/// Best gallery: moves the originals to the Recycle Bin, those that are
+/// still the files that were sent; asks first if the plugin says so.
+fn to_trash(originals: Vec<Original>) {
+    let (same, changed): (Vec<Original>, Vec<Original>) = originals.into_iter().partition(Original::unchanged);
+    if !changed.is_empty() {
+        crate::menus::toast(tr!("{} files changed after sending and were kept", changed.len()));
+    }
+    if same.is_empty() {
+        return;
+    }
+    let names: Vec<String> = same
+        .iter()
+        .take(5)
+        .map(|o| o.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+        .collect();
+    let run_it = move || {
+        let paths: Vec<PathBuf> = same.iter().map(|o| o.path.clone()).collect();
+        let count = paths.len();
+        crate::run(
+            async move { tokio::task::spawn_blocking(move || trash::delete_all(&paths)).await },
+            move |result| match result {
+                Ok(Ok(())) => crate::menus::toast(trn!("{n} file moved to the Recycle Bin", "{n} files moved to the Recycle Bin", count)),
+                Ok(Err(err)) => crate::menus::toast(tr!("Could not move the files to the Recycle Bin: {}", err)),
+                Err(err) => crate::menus::toast(tr!("Could not move the files to the Recycle Bin: {}", err)),
+            },
+        );
+    };
+    if crate::plugins::gallery_confirm() {
+        crate::menus::confirm(
+            &tr!("Move the originals to the Recycle Bin?"),
+            &names.join("\n"),
+            &tr!("Move"),
+            "",
+            move |_| run_it(),
+        );
+    } else {
+        run_it();
+    }
+}
+
+/// "Удалить с диска": the staged files go to the Recycle Bin, unsent.
+fn trash_only() {
+    let originals: Vec<Original> = st(|s| {
+        s.files
+            .iter()
+            .filter_map(|f| match &f.source {
+                Source::Path(path) => Original::of(path),
+                Source::Memory(_) => None,
+            })
+            .collect()
+    });
+    if originals.is_empty() {
+        return;
+    }
+    cancel();
+    to_trash(originals);
 }
 
 /// The cross on the progress pill: stops the upload task.

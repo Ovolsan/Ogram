@@ -1,0 +1,121 @@
+-- Сводка новых сообщений: правый щелчок по чату → «Сводка новых сообщений».
+-- Непрочитанные сообщения уходят в Gemini (Google) с вашим ключом API,
+-- готовая сводка открывается в окне. Чат при этом не отмечается прочитанным.
+__id__ = "unread_summary"
+__name__ = "Сводка новых сообщений"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Краткая сводка непрочитанных сообщений чата через Gemini: правый щелчок по чату или меню ⋮ в шапке чата."
+__network__ = true
+
+local DEFAULT_PROMPT = [[Ты помогаешь разобрать непрочитанные сообщения в Telegram.
+Составь КОМПАКТНУЮ, но информативную сводку того, что произошло, пока пользователь не читал чат.
+Правила:
+1. Объединяй сообщения в важные темы, а не пересказывай каждое сообщение.
+2. Отдельно выделяй решения и договорённости, задачи и просьбы, вопросы к пользователю, важные изменения, объявления и предупреждения.
+3. Несущественные темы не включай.
+4. Не выдумывай отсутствующий контекст и явно отмечай неопределённость.
+5. Указывай, кто что сказал, если это важно.
+6. В конце сделай раздел «Требует внимания», если есть такие сообщения.
+7. Пиши на русском языке простым текстом: без Markdown, без звёздочек и решёток, списки начинай с «•».]]
+
+settings = {
+    { type = "secret", key = "api_key", text = "Ключ API Gemini",
+      subtext = "Бесплатный ключ выдаёт Google AI Studio. Ключ хранится только на этом компьютере.", default = "" },
+    { type = "input", key = "model", text = "Модель",
+      subtext = "Например gemini-2.5-flash, gemini-2.5-pro или gemini-3-flash-preview.", default = "gemini-2.5-flash" },
+    { type = "slider", key = "max", text = "Сообщений не больше",
+      subtext = "Сколько последних непрочитанных сообщений отправить.", min = 50, max = 1000, step = 50, default = 500 },
+    { type = "slider", key = "fallback", text = "Если новых нет, взять последние",
+      subtext = "0 — ничего не делать, когда непрочитанных нет.", min = 0, max = 500, step = 50, default = 100 },
+    { type = "input", key = "prompt", text = "Указания для сводки",
+      subtext = "Что и как писать в сводке. Пусто — указания по умолчанию.", default = "" },
+    { type = "text", text = "Что уходит в сеть",
+      subtext = "Текст выбранных сообщений с именами и временем отправляется в Google (generativelanguage.googleapis.com). Больше ничего плагин не отправляет." },
+}
+
+local KINDS = { photo = "фото", video = "видео", voice = "голосовое", audio = "аудио", document = "файл",
+                sticker = "стикер", round = "кружок", poll = "опрос", location = "место", contact = "контакт" }
+
+local function line(m)
+    local text = m.text or ""
+    if text == "" then
+        text = "[" .. (KINDS[m.kind] or m.kind or "сообщение") .. "]"
+    end
+    local who = m.outgoing and "Я" or ((m.sender_name ~= nil and m.sender_name ~= "") and m.sender_name or "Без имени")
+    return "[" .. ogram.date(m.date) .. "] " .. who .. ": " .. text
+end
+
+local function answer_text(body)
+    local data = ogram.json_decode(body)
+    if type(data) ~= "table" then return nil, "непонятный ответ" end
+    if type(data.error) == "table" then return nil, data.error.message or "ошибка" end
+    local parts = {}
+    local c = data.candidates and data.candidates[1]
+    if c and c.content and c.content.parts then
+        for _, p in ipairs(c.content.parts) do
+            if type(p.text) == "string" then table.insert(parts, p.text) end
+        end
+    end
+    if #parts == 0 then return nil, "пустой ответ" end
+    return table.concat(parts, "")
+end
+
+local function summarize(chat, count)
+    local key = ogram.get("api_key") or ""
+    if key == "" then
+        ogram.toast("Укажите ключ API в настройках плагина «Сводка новых сообщений»")
+        return
+    end
+    ogram.toast("Готовлю сводку: " .. count .. " сообщ.")
+    ogram.messages(chat.id, count, function(list, err)
+        if list == nil then
+            ogram.toast("Не удалось прочитать сообщения: " .. tostring(err))
+            return
+        end
+        local lines, size = {}, 0
+        for i = #list, 1, -1 do
+            local l = line(list[i])
+            size = size + #l
+            if size > 400000 then break end
+            table.insert(lines, 1, l)
+        end
+        local prompt = ogram.get("prompt") or ""
+        if prompt == "" then prompt = DEFAULT_PROMPT end
+        local body = ogram.json_encode({
+            contents = { { role = "user", parts = { { text = prompt .. "\n\nЧат: " .. chat.title .. "\n\n" .. table.concat(lines, "\n") } } } }
+        })
+        local model = (ogram.get("model") or ""):gsub("%s", "")
+        if model == "" then model = "gemini-2.5-flash" end
+        ogram.http({
+            url = "https://generativelanguage.googleapis.com/v1beta/models/" .. model .. ":generateContent",
+            method = "POST",
+            headers = { ["Content-Type"] = "application/json", ["x-goog-api-key"] = key },
+            body = body,
+        }, function(status, text)
+            local summary, problem = answer_text(text or "")
+            if status ~= 200 or summary == nil then
+                ogram.toast("Gemini: " .. (problem or ("ответ " .. tostring(status))))
+                return
+            end
+            ogram.show_text("Сводка: " .. chat.title .. " (" .. #lines .. " сообщ.)", summary)
+        end)
+    end)
+end
+
+function chat_menu_items(chat)
+    return { { id = "summary", text = "Сводка новых сообщений" } }
+end
+
+function on_chat_menu(id, chat)
+    if id ~= "summary" then return end
+    local count = math.min(chat.unread or 0, ogram.get("max") or 500)
+    if count <= 0 then
+        count = ogram.get("fallback") or 0
+        if count <= 0 then
+            ogram.toast("В этом чате нет новых сообщений")
+            return
+        end
+    end
+    summarize(chat, count)
+end

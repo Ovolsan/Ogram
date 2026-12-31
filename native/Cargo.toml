@@ -53,6 +53,8 @@ sys-locale = "0.3"
 # Plugins: Lua 5.4 scripts (*.plugin files), built from source, no system Lua.
 mlua = { version = "0.10", features = ["lua54", "vendored"] }
 regex = "1"
+# Best gallery: originals go to the Recycle Bin after a confirmed send.
+trash = "5"
 
 # In-app video on Windows 8+ (Media Foundation's media engine, WIC frames).
 [target.'cfg(windows)'.dependencies]

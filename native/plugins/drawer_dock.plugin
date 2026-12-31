@@ -1,0 +1,35 @@
+-- Нижняя строка панели: выбранные пункты левого меню переезжают в строку
+-- кнопок внизу меню и пропадают из списка.
+__id__ = "drawer_dock"
+__name__ = "Нижняя строка панели"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "До четырёх кнопок внизу левого меню вместо пунктов списка. Наведите на кнопку, чтобы увидеть её название."
+
+settings = {
+    { type = "header", text = "Кнопки внизу" },
+    { type = "text", text = "Порядок",
+      subtext = "Кнопки идут слева направо в порядке этого списка. Включено больше четырёх — внизу окажутся первые четыре." },
+    { type = "switch", key = "archive", text = "Архив", subtext = "С числом непрочитанных в архиве.", default = true },
+    { type = "switch", key = "saved", text = "Избранное", default = true },
+    { type = "switch", key = "contacts", text = "Контакты", default = false },
+    { type = "switch", key = "ghost", text = "Режим призрака",
+      subtext = "Нужен плагин «Призрак». Нажатие включает и выключает режим, синяя иконка — включён.", default = false },
+    { type = "switch", key = "recent", text = "Последние чаты", subtext = "Нужен плагин «Последние чаты».", default = false },
+    { type = "switch", key = "refresh", text = "Обновить чаты", default = false },
+    { type = "switch", key = "memory", text = "Освободить память", default = false },
+    { type = "switch", key = "settings", text = "Настройки", default = true },
+    { type = "header", text = "Размер" },
+    { type = "slider", key = "height", text = "Высота строки",
+      subtext = "Исходная высота — 56.", min = 40, max = 200, step = 2, default = 56 },
+}
+
+local ORDER = { "archive", "saved", "contacts", "ghost", "recent", "refresh", "memory", "settings" }
+
+function features()
+    local dock = {}
+    for _, key in ipairs(ORDER) do
+        if ogram.get(key) and #dock < 4 then table.insert(dock, key) end
+    end
+    return { dock = dock, dock_height = ogram.get("height") or 56 }
+end

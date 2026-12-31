@@ -2622,3 +2622,45 @@ msgstr "Раздел"
 
 msgid "This is not an Ogram plugin: it has no __id__"
 msgstr "Это не плагин Ogram: в нём нет __id__"
+
+msgid "As files and delete"
+msgstr "Файлами и удалить"
+
+msgid "By tags"
+msgstr "По тегам"
+
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgid "Could not move the files to the Recycle Bin: {}"
+msgstr "Не удалось переместить файлы в корзину: {}"
+
+msgid "Delete only"
+msgstr "Только удалить"
+
+msgid "Move the originals to the Recycle Bin?"
+msgstr "Переместить оригиналы в корзину?"
+
+msgid "Move"
+msgstr "Переместить"
+
+msgid "No chats yet"
+msgstr "Чатов пока нет"
+
+msgid "Send and delete"
+msgstr "Отправить и удалить"
+
+msgid "Show all ({})"
+msgstr "Показать все ({})"
+
+msgid "Uses the internet"
+msgstr "Использует интернет"
+
+msgid "{} files changed after sending and were kept"
+msgstr "Файлов изменено после выбора и оставлено: {}"
+
+msgid "{n} file moved to the Recycle Bin"
+msgid_plural "{n} files moved to the Recycle Bin"
+msgstr[0] "{n} файл перемещён в корзину"
+msgstr[1] "{n} файла перемещены в корзину"
+msgstr[2] "{n} файлов перемещены в корзину"

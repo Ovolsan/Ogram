@@ -106,6 +106,10 @@ pub fn wire(ui: &AppWindow) {
             };
             items.push(entry("hidden-toggle", &label, PIN));
         }
+        // Items of the plugins (chat tags, the summary of new messages…).
+        for (id, text) in crate::plugins::chat_menu_items(&d) {
+            items.push(entry(&id, &text, PLUGIN));
+        }
         items.push(separator());
         if d.kind != "channel" {
             items.push(danger("clear", &tr!("Clear History"), CLEAR));
@@ -211,6 +215,10 @@ pub fn wire(ui: &AppWindow) {
                 tr!("Hide chat")
             };
             items.push(entry("hidden-toggle", &label, PIN));
+        }
+        // Items of the plugins (chat tags, the summary of new messages…).
+        for (id, text) in crate::plugins::chat_menu_items(&d) {
+            items.push(entry(&id, &text, PLUGIN));
         }
         items.push(separator());
         if d.kind != "channel" {

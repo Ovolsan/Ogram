@@ -214,6 +214,10 @@ pub(crate) fn dialog_action(peer: i64, name: &str) {
         crate::hidden::toggle_peer(peer);
         return;
     }
+    if name.starts_with("plugin:") {
+        crate::plugins::on_chat_menu(name, peer);
+        return;
+    }
     let Some(Some((pinned, archived, muted, kind, title))) = with_app(|app| {
         app.dialog(peer)
             .map(|d| (d.pinned, d.archived, d.muted, d.kind.clone(), format::dialog_title(d)))

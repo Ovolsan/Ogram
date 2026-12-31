@@ -21,7 +21,9 @@
 //! `features()` switches on what Ogram itself knows how to do (see
 //! `Features`); `on_message`, `menu_items` and `on_menu` are free logic.
 //! Scripts get only Lua's string, table, math and utf8 libraries plus the
-//! `ogram` table: no files, no processes, no network.
+//! `ogram` table: no files and no processes. The network (`ogram.http`)
+//! is there only for a plugin that declares `__network__ = true`; the list
+//! of plugins says so.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -48,6 +50,11 @@ const BUNDLED: &[(&str, &str)] = &[
     ("finger_and_pen", include_str!("../plugins/finger_and_pen.plugin")),
     ("ghost", include_str!("../plugins/ghost.plugin")),
     ("message_filter", include_str!("../plugins/message_filter.plugin")),
+    ("chat_tags", include_str!("../plugins/chat_tags.plugin")),
+    ("drawer_dock", include_str!("../plugins/drawer_dock.plugin")),
+    ("recent_chats", include_str!("../plugins/recent_chats.plugin")),
+    ("best_gallery", include_str!("../plugins/best_gallery.plugin")),
+    ("unread_summary", include_str!("../plugins/unread_summary.plugin")),
 ];
 
 const STATE_FILE: &str = "plugins.json";
@@ -69,11 +76,18 @@ pub struct Features {
     pub ghost_offline: bool,
     pub keep_deleted: bool,
     pub keep_edits: bool,
+    /// Drawer dock: buttons at the bottom of the left menu, by ID.
+    pub dock: Vec<String>,
+    pub dock_height: u32,
+    /// Best gallery: "Send and delete" in the send window.
+    pub gallery_trash: bool,
+    /// Best gallery: ask before moving files to the Recycle Bin.
+    pub gallery_confirm: bool,
 }
 
 impl Features {
     fn none() -> Self {
-        Self { media_percent: 100, ..Self::default() }
+        Self { media_percent: 100, dock_height: 56, ..Self::default() }
     }
 }
 
@@ -103,6 +117,8 @@ struct Plugin {
     lua: Option<Lua>,
     decls: Vec<Decl>,
     quick: Option<(String, String)>,
+    /// `__network__ = true`: may use `ogram.http`.
+    network: bool,
 }
 
 /// Saved between runs: which plugins are on and their settings.
@@ -258,7 +274,11 @@ fn set_value(id: &str, key: &str, value: Json) {
         s.borrow_mut().values.entry(id.to_owned()).or_default().insert(key.to_owned(), value);
     });
     save_state();
-    changed_soon();
+    // A key that is not a setting is the plugin's own data (a history, tags):
+    // saved, with nothing on screen to redraw.
+    if decl_of(id, key).is_some() {
+        changed_soon();
+    }
 }
 
 /// Settings or the set of plugins changed: features, filters and the
@@ -275,7 +295,7 @@ fn lower(text: &str) -> String {
 
 /// The `ogram` table a script sees. `id` is the plugin's own ID; values
 /// read through `ogram.get` default to the plugin's declarations.
-fn api(lua: &Lua, id: &str) -> mlua::Result<()> {
+fn api(lua: &Lua, id: &str, network: bool) -> mlua::Result<()> {
     let ogram = lua.create_table()?;
     let me = id.to_owned();
     ogram.set(
@@ -353,6 +373,7 @@ fn api(lua: &Lua, id: &str) -> mlua::Result<()> {
         })?,
     )?;
     ogram.set("version", env!("CARGO_PKG_VERSION"))?;
+    more_api(lua, &ogram, id, network)?;
     lua.globals().set("ogram", ogram)?;
     Ok(())
 }
@@ -391,6 +412,10 @@ fn load_file(path: &Path) -> Plugin {
         lua: None,
         decls: Vec::new(),
         quick: None,
+        network: source.lines().any(|l| {
+            let l = l.trim();
+            l.starts_with("__network__") && l.trim_end_matches(';').ends_with("true")
+        }),
     };
     let libs = StdLib::STRING | StdLib::TABLE | StdLib::MATH | StdLib::UTF8;
     let lua = match Lua::new_with(libs, LuaOptions::default()) {
@@ -400,7 +425,7 @@ fn load_file(path: &Path) -> Plugin {
             return plugin;
         }
     };
-    let run = api(&lua, &plugin.id).and_then(|()| lua.load(&source).set_name(plugin.file.to_string_lossy()).exec());
+    let run = api(&lua, &plugin.id, plugin.network).and_then(|()| lua.load(&source).set_name(plugin.file.to_string_lossy()).exec());
     if let Err(err) = run {
         plugin.error = first_line(&err.to_string());
         return plugin;
@@ -497,6 +522,16 @@ fn collect_features() -> Features {
             out.ghost_offline |= flag("ghost_offline");
             out.keep_deleted |= flag("keep_deleted");
             out.keep_edits |= flag("keep_edits");
+            out.gallery_trash |= flag("gallery_trash");
+            out.gallery_confirm |= flag("gallery_confirm");
+            if out.dock.is_empty()
+                && let Some(Json::Array(ids)) = map.get("dock")
+            {
+                out.dock = ids.iter().filter_map(|v| v.as_str().map(str::to_owned)).take(4).collect();
+                if let Some(h) = map.get("dock_height").and_then(Json::as_f64) {
+                    out.dock_height = (h as u32).clamp(40, 200);
+                }
+            }
             if let Some(p) = map.get("media_percent").and_then(Json::as_f64) {
                 out.media_percent = out.media_percent.min(crate::settings::normalize_percent(p as f32));
             }
@@ -509,6 +544,12 @@ fn collect_features() -> Features {
 /// Something changed: features go to the settings, filters are asked
 /// again, the lists on screen are rebuilt.
 fn changed() {
+    changed_with(true);
+}
+
+/// `page`: the open plugin page is rebuilt too (not while its field is
+/// being typed in, which would lose the cursor).
+fn changed_with(page: bool) {
     HIDDEN.with(|h| h.borrow_mut().clear());
     let features = collect_features();
     // The first load always applies: settings saved by an older Ogram may differ.
@@ -517,8 +558,15 @@ fn changed() {
         crate::settings::apply_features(&features);
     }
     with_app(|app| app.refresh_all_rows());
+    let archive_unread = with_app(|app| app.archive_unread()).unwrap_or(0);
     if let Some(ui) = ui() {
-        fill(&ui);
+        fill_list(&ui);
+        if page {
+            fill_page(&ui);
+        }
+        fill_dock(&ui, archive_unread);
+        fill_composer(&ui);
+        ui.set_send_trash(features.gallery_trash);
     }
 }
 
@@ -605,13 +653,460 @@ pub fn on_menu(action: &str, m: &MessageRow) {
     changed_soon();
 }
 
+// ---- Chats, the composer, dialogs and the network for scripts
+
+thread_local! {
+    /// Lua functions waiting for an answer (`ogram.prompt`, `ogram.http`,
+    /// `ogram.messages`): (plugin, the function in that plugin's registry).
+    static CALLBACKS: RefCell<HashMap<u64, (String, mlua::RegistryKey)>> = RefCell::new(HashMap::new());
+    static NEXT_CALLBACK: std::cell::Cell<u64> = const { std::cell::Cell::new(1) };
+    /// The dock's buttons, as the drawer dock plugin set them.
+    static DOCK: RefCell<(Vec<String>, u32)> = const { RefCell::new((Vec::new(), 56)) };
+}
+
+fn keep_callback(lua: &Lua, plugin: &str, func: Function) -> mlua::Result<u64> {
+    let key = lua.create_registry_value(func)?;
+    let id = NEXT_CALLBACK.with(|n| {
+        let id = n.get();
+        n.set(id + 1);
+        id
+    });
+    CALLBACKS.with(|c| c.borrow_mut().insert(id, (plugin.to_owned(), key)));
+    Ok(id)
+}
+
+/// Calls a kept function once, with arguments made in its own Lua state.
+fn call_back(id: u64, args: impl FnOnce(&Lua) -> mlua::Result<mlua::MultiValue>) {
+    let Some((plugin_id, key)) = CALLBACKS.with(|c| c.borrow_mut().remove(&id)) else { return };
+    let result = PLUGINS.with(|p| {
+        let plugins = p.try_borrow().ok()?;
+        let plugin = plugins.iter().find(|pl| pl.id == plugin_id)?;
+        let lua = plugin.lua.as_ref()?;
+        let func = lua.registry_value::<Function>(&key).ok()?;
+        let _ = lua.remove_registry_value(key);
+        Some(args(lua).and_then(|a| func.call::<Value>(a)).map(|_| ()))
+    });
+    if let Some(Err(err)) = result {
+        crate::menus::toast(first_line(&err.to_string()));
+    }
+}
+
+/// The chat as a script sees it.
+fn chat_table(lua: &Lua, d: &oxigram_core::store::chats::DialogRow) -> mlua::Result<Table> {
+    let t = lua.create_table()?;
+    t.set("id", d.id)?;
+    t.set("title", crate::format::dialog_title(d))?;
+    t.set("kind", d.kind.as_str())?;
+    t.set("unread", d.unread)?;
+    t.set("muted", d.muted)?;
+    t.set("archived", d.archived)?;
+    t.set("pinned", d.pinned)?;
+    Ok(t)
+}
+
+fn dialog_of(peer: i64) -> Option<oxigram_core::store::chats::DialogRow> {
+    with_app(|app| app.dialog(peer).cloned()).flatten()
+}
+
+fn later(f: impl FnOnce() + 'static) {
+    slint::Timer::single_shot(Duration::ZERO, f);
+}
+
+/// Functions beyond the basics: chats, dialogs, history and the network.
+fn more_api(lua: &Lua, ogram: &Table, id: &str, network: bool) -> mlua::Result<()> {
+    ogram.set(
+        "chat",
+        lua.create_function(|lua, peer: i64| match dialog_of(peer) {
+            Some(d) => chat_table(lua, &d).map(Value::Table),
+            None => Ok(Value::Nil),
+        })?,
+    )?;
+    ogram.set(
+        "current_chat",
+        lua.create_function(|_, ()| Ok(with_app(|app| app.chat).flatten()))?,
+    )?;
+    ogram.set(
+        "open_chat",
+        lua.create_function(|_, peer: i64| {
+            later(move || crate::open_chat(peer));
+            Ok(())
+        })?,
+    )?;
+    ogram.set(
+        "show_chats",
+        lua.create_function(|_, (title, peers): (String, Vec<i64>)| {
+            later(move || crate::plugin_ui::show_chats(&title, peers));
+            Ok(())
+        })?,
+    )?;
+    ogram.set(
+        "show_text",
+        lua.create_function(|_, (title, text): (String, String)| {
+            later(move || crate::plugin_ui::show_text(&title, &text));
+            Ok(())
+        })?,
+    )?;
+    let me = id.to_owned();
+    ogram.set(
+        "prompt",
+        lua.create_function(move |lua, (opts, func): (Table, Function)| {
+            let callback = keep_callback(lua, &me, func)?;
+            let field = |k: &str| opts.get::<String>(k).unwrap_or_default();
+            let dialog = crate::plugin_ui::Prompt {
+                title: field("title"),
+                note: field("note"),
+                value: field("value"),
+                ok: field("ok"),
+                multiline: opts.get::<bool>("multiline").unwrap_or(false),
+                callback,
+            };
+            later(move || crate::plugin_ui::prompt(dialog));
+            Ok(())
+        })?,
+    )?;
+    let me = id.to_owned();
+    ogram.set(
+        "messages",
+        lua.create_function(move |lua, (peer, count, func): (i64, usize, Function)| {
+            let callback = keep_callback(lua, &me, func)?;
+            let count = count.clamp(1, 2000);
+            crate::run(
+                async move {
+                    let mut rows: Vec<MessageRow> = Vec::new();
+                    let mut before = None;
+                    while rows.len() < count {
+                        let page = oxigram_core::chats::history(crate::tg(), peer, before, (count - rows.len()).min(100)).await?;
+                        if page.is_empty() {
+                            break;
+                        }
+                        before = page.iter().map(|r| r.id).min();
+                        rows.extend(page);
+                    }
+                    Ok::<_, oxigram_core::error::UiError>(rows)
+                },
+                move |result| match result {
+                    Ok(mut rows) => {
+                        rows.retain(|r| !r.deleted);
+                        rows.sort_by_key(|r| r.id);
+                        call_back(callback, move |lua| {
+                            let list = lua.create_table()?;
+                            for (i, row) in rows.iter().enumerate() {
+                                list.set(i + 1, message_table(lua, row)?)?;
+                            }
+                            mlua::IntoLuaMulti::into_lua_multi((list, Value::Nil), lua)
+                        });
+                    }
+                    Err(err) => {
+                        let text = crate::format::error(&err);
+                        call_back(callback, move |lua| mlua::IntoLuaMulti::into_lua_multi((Value::Nil, text), lua));
+                    }
+                },
+            );
+            Ok(())
+        })?,
+    )?;
+    let me = id.to_owned();
+    ogram.set(
+        "http",
+        lua.create_function(move |lua, (opts, func): (Table, Function)| {
+            if !network {
+                return Err(mlua::Error::runtime("the plugin did not declare __network__ = true"));
+            }
+            let url = opts.get::<String>("url")?;
+            let method = opts.get::<String>("method").unwrap_or_else(|_| "GET".into());
+            let body = opts.get::<String>("body").unwrap_or_default();
+            let mut headers = Vec::new();
+            if let Ok(table) = opts.get::<Table>("headers") {
+                for (k, v) in table.pairs::<String, String>().flatten() {
+                    headers.push((k, v));
+                }
+            }
+            let callback = keep_callback(lua, &me, func)?;
+            let proxy = crate::tg().proxy();
+            crate::run(
+                async move { oxigram_core::update::request(&proxy, &method, &url, &headers, &body).await },
+                move |result| match result {
+                    Ok((status, text)) => {
+                        call_back(callback, move |lua| mlua::IntoLuaMulti::into_lua_multi((status, text), lua));
+                    }
+                    Err(err) => {
+                        let text = crate::format::error(&err);
+                        call_back(callback, move |lua| mlua::IntoLuaMulti::into_lua_multi((0, text), lua));
+                    }
+                },
+            );
+            Ok(())
+        })?,
+    )?;
+    ogram.set(
+        "json_encode",
+        lua.create_function(|_, value: Value| Ok(lua_to_json(&value, 0).to_string()))?,
+    )?;
+    ogram.set(
+        "json_decode",
+        lua.create_function(|lua, text: String| match serde_json::from_str::<Json>(&text) {
+            Ok(json) => json_to_lua(lua, &json),
+            Err(_) => Ok(Value::Nil),
+        })?,
+    )?;
+    ogram.set(
+        "now",
+        lua.create_function(|_, ()| {
+            Ok(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64))
+        })?,
+    )?;
+    ogram.set(
+        "date",
+        lua.create_function(|_, unix: i64| Ok(crate::format::day_time(unix)))?,
+    )?;
+    Ok(())
+}
+
+/// A dialog's answer: the text, or nothing when it was cancelled.
+pub fn prompt_done(callback: u64, text: Option<String>) {
+    call_back(callback, move |lua| match text {
+        Some(text) => mlua::IntoLuaMulti::into_lua_multi(text, lua),
+        None => mlua::IntoLuaMulti::into_lua_multi(Value::Nil, lua),
+    });
+    changed_soon();
+}
+
+/// Every enabled plugin's function `name`, with its plugin's ID.
+fn each_hook(name: &str, mut f: impl FnMut(&Plugin, &Lua, Function)) {
+    PLUGINS.with(|p| {
+        let Ok(plugins) = p.try_borrow() else { return };
+        for plugin in plugins.iter().filter(|pl| enabled(&pl.id)) {
+            let Some(lua) = &plugin.lua else { continue };
+            let Ok(func) = lua.globals().get::<Function>(name) else { continue };
+            f(plugin, lua, func);
+        }
+    });
+}
+
+/// Items plugins add to a chat's menu (the list and the chat's header).
+pub fn chat_menu_items(d: &oxigram_core::store::chats::DialogRow) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    each_hook("chat_menu_items", |plugin, lua, func| {
+        let Ok(chat) = chat_table(lua, d) else { return };
+        let Ok(Value::Table(items)) = func.call::<Value>(chat) else { return };
+        for item in items.sequence_values::<Table>().flatten() {
+            let (Ok(id), Ok(text)) = (item.get::<String>("id"), item.get::<String>("text")) else { continue };
+            out.push((format!("plugin:{}:{id}", plugin.id), text));
+        }
+    });
+    out
+}
+
+/// A plugin's item of a chat's menu was picked.
+pub fn on_chat_menu(action: &str, peer: i64) {
+    let Some((plugin_id, item)) = action.strip_prefix("plugin:").and_then(|rest| rest.split_once(':')) else {
+        return;
+    };
+    let Some(d) = dialog_of(peer) else { return };
+    let result = PLUGINS.with(|p| {
+        let plugins = p.try_borrow().ok()?;
+        let plugin = plugins.iter().find(|pl| pl.id == plugin_id)?;
+        let lua = plugin.lua.as_ref()?;
+        let func = lua.globals().get::<Function>("on_chat_menu").ok()?;
+        let chat = chat_table(lua, &d).ok()?;
+        Some(func.call::<Value>((item, chat)).map(|_| ()))
+    });
+    if let Some(Err(err)) = result {
+        crate::menus::toast(first_line(&err.to_string()));
+    }
+}
+
+/// A chat was opened (recent chats keep a history of these).
+pub fn chat_opened(peer: i64) {
+    later(move || {
+        let Some(d) = dialog_of(peer) else { return };
+        each_hook("on_chat_open", |_, lua, func| {
+            if let Ok(chat) = chat_table(lua, &d) {
+                let _ = func.call::<Value>(chat);
+            }
+        });
+    });
+}
+
+/// A chat a plugin found for the chat list's search (tags).
+pub struct ChatHit {
+    pub peer: i64,
+    pub note: String,
+    /// Longest title in characters (0: the whole title).
+    pub title_len: usize,
+    pub avatar: bool,
+}
+
+pub fn search_chats(query: &str) -> Vec<ChatHit> {
+    let mut out: Vec<ChatHit> = Vec::new();
+    each_hook("search_chats", |_, _, func| {
+        let Ok(Value::Table(items)) = func.call::<Value>(query.to_owned()) else { return };
+        for item in items.sequence_values::<Table>().flatten() {
+            let Ok(peer) = item.get::<i64>("peer") else { continue };
+            if out.iter().any(|h| h.peer == peer) {
+                continue;
+            }
+            out.push(ChatHit {
+                peer,
+                note: item.get::<String>("note").unwrap_or_default(),
+                title_len: item.get::<usize>("title_len").unwrap_or(0),
+                avatar: item.get::<bool>("avatar").unwrap_or(true),
+            });
+        }
+    });
+    out
+}
+
+/// Buttons plugins put next to the paper clip.
+fn fill_composer(ui: &AppWindow) {
+    let mut buttons = Vec::new();
+    each_hook("composer_buttons", |plugin, _, func| {
+        let Ok(Value::Table(items)) = func.call::<Value>(()) else { return };
+        for item in items.sequence_values::<Table>().flatten() {
+            let Ok(id) = item.get::<String>("id") else { continue };
+            buttons.push(crate::ComposerButton {
+                plugin: plugin.id.as_str().into(),
+                id: id.into(),
+                title: item.get::<String>("text").unwrap_or_default().into(),
+                icon: item.get::<String>("icon").unwrap_or_else(|_| "M5 12h14M12 5v14".into()).into(),
+            });
+        }
+    });
+    ui.set_composer_buttons(ModelRc::new(VecModel::from(buttons)));
+}
+
+fn composer_button(plugin_id: &str, id: &str) {
+    let result = PLUGINS.with(|p| {
+        let plugins = p.try_borrow().ok()?;
+        let plugin = plugins.iter().find(|pl| pl.id == plugin_id && enabled(&pl.id))?;
+        let func = plugin.lua.as_ref()?.globals().get::<Function>("on_composer_button").ok()?;
+        Some(func.call::<Value>(id.to_owned()).map(|_| ()))
+    });
+    if let Some(Err(err)) = result {
+        crate::menus::toast(first_line(&err.to_string()));
+    }
+}
+
+/// Opens the recent chats list (a dock button), when that plugin is on.
+fn recent_on() -> bool {
+    PLUGINS.with(|p| p.try_borrow().is_ok_and(|ps| ps.iter().any(|pl| pl.id == "recent_chats" && enabled(&pl.id) && pl.lua.is_some())))
+}
+
+/// Ghost mode's switch, when the ghost plugin is on.
+fn ghost_on() -> Option<bool> {
+    let on = PLUGINS.with(|p| p.try_borrow().is_ok_and(|ps| ps.iter().any(|pl| pl.id == "ghost" && enabled(&pl.id))));
+    on.then(|| truthy(&value_of("ghost", "active")))
+}
+
+const DOCK_ICONS: &[(&str, &str)] = &[
+    ("archive", "M4 5h16v4H4zM5 9v10h14V9M10 13h4"),
+    ("saved", "M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"),
+    ("contacts", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0"),
+    ("settings", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"),
+    ("refresh", "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"),
+    ("memory", "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"),
+    ("ghost", "M12 3a7 7 0 0 0-7 7v11l2.3-2 2.4 2 2.3-2 2.3 2 2.4-2 2.3 2V10a7 7 0 0 0-7-7zM9.5 10h.01M14.5 10h.01"),
+    ("recent", "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"),
+];
+
+fn dock_title(id: &str) -> String {
+    match id {
+        "archive" => tr!("Archive"),
+        "saved" => tr!("Saved Messages"),
+        "contacts" => tr!("Contacts"),
+        "settings" => tr!("Settings"),
+        "refresh" => tr!("Refresh chats"),
+        "memory" => tr!("Free up memory"),
+        "ghost" => "Режим призрака".to_owned(),
+        "recent" => "Последние чаты".to_owned(),
+        _ => id.to_owned(),
+    }
+}
+
+/// The dock's buttons and which drawer rows they replace.
+pub fn fill_dock(ui: &AppWindow, archive_unread: i32) {
+    let features = FEATURES.with(|f| f.borrow().clone()).unwrap_or_else(Features::none);
+    let ghost = ghost_on();
+    let recent = recent_on();
+    let ids: Vec<String> = features
+        .dock
+        .iter()
+        .filter(|id| match id.as_str() {
+            "ghost" => ghost.is_some(),
+            "recent" => recent,
+            other => DOCK_ICONS.iter().any(|(k, _)| *k == other),
+        })
+        .cloned()
+        .collect();
+    DOCK.with(|d| *d.borrow_mut() = (ids.clone(), features.dock_height));
+    let items: Vec<crate::DockButton> = ids
+        .iter()
+        .map(|id| crate::DockButton {
+            id: id.as_str().into(),
+            title: dock_title(id).into(),
+            icon: DOCK_ICONS.iter().find(|(k, _)| k == id).map_or("", |(_, v)| v).into(),
+            badge: if id == "archive" { archive_unread } else { 0 },
+            on: id == "ghost" && ghost == Some(true),
+        })
+        .collect();
+    let has = |k: &str| ids.iter().any(|id| id == k);
+    ui.set_dock_hide(crate::DockHide {
+        archive: has("archive"),
+        saved: has("saved"),
+        contacts: has("contacts"),
+        settings: has("settings"),
+        refresh: has("refresh"),
+        memory: has("memory"),
+        ghost: has("ghost"),
+    });
+    ui.set_dock_height(features.dock_height as f32);
+    ui.set_dock_items(ModelRc::new(VecModel::from(items)));
+}
+
+fn dock_click(id: &str) {
+    let Some(ui) = ui() else { return };
+    match id {
+        "ghost" => {
+            set_bool("ghost", "active");
+            return;
+        }
+        "recent" => {
+            ui.set_drawer_open(false);
+            composer_button("recent_chats", "recent");
+            return;
+        }
+        _ => {}
+    }
+    ui.set_drawer_open(false);
+    match id {
+        "archive" => ui.invoke_toggle_archive(),
+        "saved" => ui.invoke_open_saved(),
+        "contacts" => ui.invoke_open_contacts(),
+        "settings" => ui.invoke_open_settings(),
+        "refresh" => ui.invoke_reload_dialogs(),
+        "memory" => ui.invoke_open_saver(),
+        _ => {}
+    }
+}
+
+/// Best gallery: whether to ask before files go to the Recycle Bin.
+pub fn gallery_confirm() -> bool {
+    FEATURES.with(|f| f.borrow().as_ref().is_some_and(|f| f.gallery_confirm))
+}
+
+pub fn wire_more(window: &AppWindow) {
+    window.on_composer_button(|plugin, id| composer_button(&plugin, &id));
+    window.on_dock_click(|id| dock_click(&id));
+}
+
+
 // ---- Settings → Plugins, a plugin's own page, the left menu's switches
 
 fn note_lines(text: &str) -> i32 {
     if text.is_empty() { 0 } else { (text.chars().count() as i32 + 69) / 70 }
 }
 
-pub fn fill(ui: &AppWindow) {
+fn fill_list(ui: &AppWindow) {
     let (items, quick) = PLUGINS.with(|p| {
         let Ok(plugins) = p.try_borrow() else { return (Vec::new(), Vec::new()) };
         let items: Vec<PluginItem> = plugins
@@ -625,6 +1120,7 @@ pub fn fill(ui: &AppWindow) {
                 error: pl.error.as_str().into(),
                 enabled: enabled(&pl.id),
                 has_settings: !pl.decls.is_empty(),
+                network: pl.network,
             })
             .collect();
         let quick: Vec<QuickToggle> = plugins
@@ -644,7 +1140,6 @@ pub fn fill(ui: &AppWindow) {
     });
     ui.set_plugin_items(ModelRc::new(VecModel::from(items)));
     ui.set_quick_toggles(ModelRc::new(VecModel::from(quick)));
-    fill_page(ui);
 }
 
 fn setting_rows(plugin: &Plugin) -> Vec<PluginSetting> {
@@ -828,9 +1323,17 @@ pub fn wire(window: &AppWindow) {
     window.on_plugin_reload(load);
     window.on_plugin_set_bool(|plugin, key| set_bool(&plugin, &key));
     window.on_plugin_set_number(|plugin, key, value| set_number(&plugin, &key, value));
-    window.on_plugin_set_text(|plugin, key, text| set_value(&plugin, &key, Json::String(text.to_string())));
+    window.on_plugin_set_text(|plugin, key, text| {
+        // Typed in a field of the open page: everything but that page follows.
+        SAVED.with(|s| {
+            s.borrow_mut().values.entry(plugin.to_string()).or_default().insert(key.to_string(), Json::String(text.to_string()));
+        });
+        save_state();
+        slint::Timer::single_shot(Duration::ZERO, || changed_with(false));
+    });
     window.on_plugin_button(|plugin, key| call_button(&plugin, &key));
     window.on_quick_toggle(|plugin, key| set_bool(&plugin, &key));
+    wire_more(window);
     window.set_plugins_folder(folder().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default().into());
     load();
 }
@@ -865,6 +1368,7 @@ pub(crate) fn shot_models(page: &str) -> (Vec<PluginItem>, Vec<PluginSetting>) {
             error: SharedString::default(),
             enabled: *id != "message_filter",
             has_settings: !plugin.decls.is_empty(),
+            network: plugin.network,
         });
         if *id == page {
             rows = setting_rows(&plugin);
@@ -905,5 +1409,73 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Loads one bundled plugin into the plugin list, as the app does.
+    fn load_bundled(id: &str) {
+        let dir = std::env::temp_dir().join(format!("ogram-plugin-{id}-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let source = BUNDLED.iter().find(|(k, _)| *k == id).unwrap().1;
+        let path = dir.join(format!("{id}.plugin"));
+        std::fs::write(&path, source).unwrap();
+        let plugin = load_file(&path);
+        assert_eq!(plugin.error, "");
+        SAVED.with(|s| {
+            s.borrow_mut().enabled.insert(id.to_owned(), true);
+        });
+        PLUGINS.with(|p| p.borrow_mut().push(plugin));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn chat_tags_are_found_by_part_and_by_words() {
+        load_bundled("chat_tags");
+        SAVED.with(|s| {
+            let mut s = s.borrow_mut();
+            let values = s.values.entry("chat_tags".into()).or_default();
+            values.insert("tags".into(), serde_json::json!({ "42": ["Дача", "доставка пиццы"], "-100": ["#Работа"] }));
+        });
+        let peers = |q: &str| search_chats(q).into_iter().map(|h| h.peer).collect::<Vec<_>>();
+        assert_eq!(peers("дач"), vec![42]);
+        assert_eq!(peers("пицц дост"), vec![42]);
+        assert_eq!(peers("#работа"), vec![-100]);
+        assert_eq!(peers("РАБ"), vec![-100]);
+        assert!(peers("рыбалка").is_empty());
+        let hit = &search_chats("дача")[0];
+        assert_eq!(hit.note, "#Дача");
+        assert_eq!(hit.title_len, 20);
+        assert!(hit.avatar);
+    }
+
+    #[test]
+    fn drawer_dock_takes_the_first_four() {
+        load_bundled("drawer_dock");
+        SAVED.with(|s| {
+            let mut s = s.borrow_mut();
+            let values = s.values.entry("drawer_dock".into()).or_default();
+            for key in ["contacts", "ghost", "recent", "refresh"] {
+                values.insert(key.into(), Json::Bool(true));
+            }
+            values.insert("height".into(), Json::from(80));
+        });
+        let f = collect_features();
+        assert_eq!(f.dock, vec!["archive", "saved", "contacts", "ghost"]);
+        assert_eq!(f.dock_height, 80);
+    }
+
+    #[test]
+    fn plugins_without_network_cannot_use_it() {
+        load_bundled("recent_chats");
+        load_bundled("unread_summary");
+        PLUGINS.with(|p| {
+            let plugins = p.borrow();
+            let recent = plugins.iter().find(|pl| pl.id == "recent_chats").unwrap();
+            let summary = plugins.iter().find(|pl| pl.id == "unread_summary").unwrap();
+            assert!(!recent.network);
+            assert!(summary.network);
+            let lua = recent.lua.as_ref().unwrap();
+            let err = lua.load("ogram.http({ url = 'https://example.com' }, function() end)").exec();
+            assert!(err.is_err());
+        });
     }
 }

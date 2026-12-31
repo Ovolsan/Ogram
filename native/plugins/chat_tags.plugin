@@ -1,0 +1,174 @@
+-- Теги чатов: свои слова для любого чата и поиск чатов по ним в общем
+-- поиске. Теги хранятся только на этом компьютере и видны только вам.
+__id__ = "chat_tags"
+__name__ = "Теги чатов"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Подпишите любой чат своими словами («работа», «дача», «#рыбалка») и находите его по ним в поиске."
+
+settings = {
+    { type = "text", text = "Как пользоваться",
+      subtext = "Правый щелчок по чату в списке или меню ⋮ в шапке чата → «Добавить тег». Один тег на строку, подходят запятые и точки с запятой. В поиске над результатами появится раздел «По тегам»." },
+    { type = "switch", key = "avatars", text = "Аватарки в найденном",
+      subtext = "Показывать аватарку рядом с названием чата.", default = true },
+    { type = "slider", key = "title_len", text = "Обрезать названия чатов",
+      subtext = "Длиннее этого числа символов название обрезается; 0 — не обрезать.",
+      min = 0, max = 30, step = 5, default = 20 },
+    { type = "text", key = "stats", text = "Сейчас", subtext = "Тегов пока нет." },
+    { type = "button", key = "clear", text = "Удалить все теги" },
+}
+
+local MAX_TAGS = 64
+local MAX_LEN = 128
+
+local function all_tags()
+    local t = ogram.get("tags")
+    if type(t) ~= "table" then return {} end
+    return t
+end
+
+-- Регистр, «ё», решётка и лишние пробелы не важны.
+local function norm(text)
+    text = ogram.lower(text or "")
+    text = text:gsub("ё", "е")
+    text = text:gsub("^%s*#", "")
+    text = text:gsub("%s+", " ")
+    text = text:gsub("^ ", ""):gsub(" $", "")
+    return text
+end
+
+local function words(text)
+    local out = {}
+    for w in string.gmatch(norm(text), "%S+") do table.insert(out, w) end
+    return out
+end
+
+local function tags_of(peer)
+    local list = all_tags()[tostring(peer)]
+    if type(list) ~= "table" then return {} end
+    return list
+end
+
+local function update_stats()
+    local chats, count = 0, 0
+    for _, list in pairs(all_tags()) do
+        if type(list) == "table" and #list > 0 then
+            chats = chats + 1
+            count = count + #list
+        end
+    end
+    if chats == 0 then
+        ogram.set("stats", "Тегов пока нет.")
+    else
+        ogram.set("stats", "Чатов с тегами: " .. chats .. ", тегов: " .. count .. ".")
+    end
+end
+
+local function used_tags(except)
+    local seen, out = {}, {}
+    for peer, list in pairs(all_tags()) do
+        if peer ~= except and type(list) == "table" then
+            for _, tag in ipairs(list) do
+                local key = norm(tag)
+                if not seen[key] then
+                    seen[key] = true
+                    table.insert(out, tag)
+                end
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+local function save(peer, text)
+    local list, seen = {}, {}
+    for _, tag in ipairs(ogram.items(text or "")) do
+        tag = tag:gsub("%s+", " ")
+        if utf8.len(tag) and utf8.len(tag) > MAX_LEN then
+            tag = tag:sub(1, utf8.offset(tag, MAX_LEN + 1) - 1)
+        end
+        local key = norm(tag)
+        if key ~= "" and not seen[key] and #list < MAX_TAGS then
+            seen[key] = true
+            table.insert(list, tag)
+        end
+    end
+    local tags = all_tags()
+    if #list == 0 then
+        tags[tostring(peer)] = nil
+    else
+        tags[tostring(peer)] = list
+    end
+    ogram.set("tags", tags)
+    update_stats()
+    return #list
+end
+
+function chat_menu_items(chat)
+    if #tags_of(chat.id) > 0 then
+        return { { id = "edit", text = "Изменить теги" } }
+    end
+    return { { id = "edit", text = "Добавить тег" } }
+end
+
+function on_chat_menu(id, chat)
+    if id ~= "edit" then return end
+    local current = tags_of(chat.id)
+    local note = "Один тег на строку. Пустой список удаляет все теги чата."
+    local used = used_tags(tostring(chat.id))
+    if #used > 0 then
+        local shown = {}
+        for i = 1, math.min(#used, 30) do table.insert(shown, used[i]) end
+        note = note .. "\nУже есть: " .. table.concat(shown, ", ") .. (#used > 30 and "…" or "")
+    end
+    ogram.prompt({ title = "Теги: " .. chat.title, note = note, value = table.concat(current, "\n"),
+                   multiline = true, ok = "Сохранить" }, function(text)
+        if text == nil then return end
+        local n = save(chat.id, text)
+        if n == 0 then ogram.toast("Теги чата удалены") else ogram.toast("Тегов: " .. n) end
+    end)
+end
+
+-- Тег подходит, если в нём есть весь запрос или все слова запроса.
+local function matches(tag, query, query_words)
+    local t = norm(tag)
+    if t:find(query, 1, true) then return true end
+    if #query_words < 2 then return false end
+    for _, w in ipairs(query_words) do
+        if not t:find(w, 1, true) then return false end
+    end
+    return true
+end
+
+function search_chats(query)
+    local q = norm(query)
+    if q == "" then return {} end
+    local qw = words(query)
+    local out = {}
+    local avatars = ogram.get("avatars") and true or false
+    local len = ogram.get("title_len") or 0
+    for peer, list in pairs(all_tags()) do
+        if type(list) == "table" then
+            local hit = {}
+            for _, tag in ipairs(list) do
+                if matches(tag, q, qw) then table.insert(hit, "#" .. tag:gsub("^#", "")) end
+            end
+            if #hit > 0 then
+                table.insert(out, { peer = tonumber(peer), note = table.concat(hit, " "), avatar = avatars, title_len = len })
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.note < b.note end)
+    return out
+end
+
+function on_button(key)
+    if key == "clear" then
+        ogram.set("tags", {})
+        update_stats()
+        ogram.toast("Все теги удалены")
+    end
+end
+
+update_stats()

@@ -1,0 +1,57 @@
+-- Последние чаты: история чатов, которые вы открывали, по кнопке с часами
+-- рядом со скрепкой. Давние сверху, свежие снизу; текущий чат не показан.
+__id__ = "recent_chats"
+__name__ = "Последние чаты"
+__version__ = "1.0"
+__author__ = "Ovolsan"
+__description__ = "Кнопка с часами рядом со скрепкой открывает список недавно открытых чатов: нажмите на строку, чтобы переключиться."
+
+settings = {
+    { type = "slider", key = "limit", text = "Сколько чатов помнить",
+      subtext = "Повторное посещение переносит чат вниз, без повторов.", min = 10, max = 50, step = 5, default = 50 },
+    { type = "text", text = "Что это",
+      subtext = "Это история ваших посещений с момента включения плагина, а не сортировка по времени сообщений. Хранится только на этом компьютере." },
+    { type = "button", key = "clear", text = "Очистить историю" },
+}
+
+local function history()
+    local h = ogram.get("history")
+    if type(h) ~= "table" then return {} end
+    return h
+end
+
+function on_chat_open(chat)
+    local h, kept = history(), {}
+    for _, id in ipairs(h) do
+        if id ~= chat.id then table.insert(kept, id) end
+    end
+    table.insert(kept, chat.id)
+    local limit = ogram.get("limit") or 50
+    while #kept > limit do table.remove(kept, 1) end
+    ogram.set("history", kept)
+end
+
+function composer_buttons()
+    return { { id = "recent", text = "Последние чаты", icon = "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" } }
+end
+
+function on_composer_button(id)
+    if id ~= "recent" then return end
+    local current = ogram.current_chat()
+    local list = {}
+    for _, peer in ipairs(history()) do
+        if peer ~= current then table.insert(list, peer) end
+    end
+    if #list == 0 then
+        ogram.toast("Пока нет других открытых чатов")
+        return
+    end
+    ogram.show_chats("Последние чаты", list)
+end
+
+function on_button(key)
+    if key == "clear" then
+        ogram.set("history", {})
+        ogram.toast("История очищена")
+    end
+end

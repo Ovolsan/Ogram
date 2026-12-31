@@ -52,6 +52,7 @@ mod calendar;
 mod frame;
 mod ghost;
 mod plugins;
+mod plugin_ui;
 mod touch;
 mod video;
 
@@ -119,6 +120,8 @@ struct App {
     dialogs: Vec<DialogRow>,
     /// Peer IDs of the rows on screen, which search and the archive narrow.
     shown: Vec<i64>,
+    /// Chats a plugin found by tag, shown above the search results.
+    tag_shown: Vec<i64>,
     dialog_model: Rc<VecModel<DialogItem>>,
     filter: String,
     show_archive: bool,
@@ -371,6 +374,7 @@ fn main() {
             ui: ui.as_weak(),
             dialogs: Vec::new(),
             shown: Vec::new(),
+            tag_shown: Vec::new(),
             dialog_model,
             filter: String::new(),
             show_archive: false,
@@ -451,6 +455,7 @@ fn main() {
     calendar::wire(&ui);
     ghost::apply();
     plugins::wire(&ui);
+    plugin_ui::wire(&ui);
     passcode::wire(&ui);
     phone::wire(&ui);
     signin::wire(&ui);
@@ -799,6 +804,16 @@ fn wire_main(ui: &AppWindow) {
         }
     });
     ui.on_load_more_dialogs(more_dialogs);
+    ui.on_open_tag_chat(|index| {
+        if let Some(Some(peer)) = with_app(|app| app.tag_shown.get(index as usize).copied()) {
+            open_chat(peer);
+        }
+    });
+    ui.on_want_tag_avatar(|index| {
+        if let Some(Some(peer)) = with_app(|app| app.tag_shown.get(index as usize).copied()) {
+            request_avatar(peer);
+        }
+    });
     ui.on_load_older(load_older);
     // Esc with nothing else open: hide the chat, as Telegram Desktop does.
     ui.on_close_chat(|| {
@@ -1291,6 +1306,7 @@ fn open_chat_internal(peer: i64, target: Option<i32>, record_history: bool) {
         return;
     };
     picker::reset();
+    plugins::chat_opened(peer);
     pinned::load(peer);
     reactions::load_allowed(peer, generation);
     profile::chat_changed();
@@ -1657,13 +1673,44 @@ impl App {
         if let Some(ui) = self.ui.upgrade() {
             self.show_chat_rights(&ui);
         }
+        // Chats tagged with the query (the chat tags plugin).
+        let tag_hits = if needle.is_empty() { Vec::new() } else { plugins::search_chats(needle) };
+        self.tag_shown = tag_hits.iter().filter(|h| self.dialog(h.peer).is_some()).map(|h| h.peer).collect();
+        let tag_items: Vec<TagHit> = tag_hits
+            .iter()
+            .filter_map(|h| {
+                let d = self.dialog(h.peer)?;
+                let mut title = format::dialog_title(d);
+                if h.title_len > 0 && title.chars().count() > h.title_len {
+                    title = title.chars().take(h.title_len).collect::<String>() + "…";
+                }
+                let photo = self.avatars.get(&d.id);
+                Some(TagHit {
+                    initial: format::initial(&title).into(),
+                    title: title.into(),
+                    note: h.note.as_str().into(),
+                    color: format::avatar_color(d.id),
+                    photo: photo.cloned().unwrap_or_default(),
+                    has_photo: photo.is_some(),
+                    avatar: h.avatar,
+                })
+            })
+            .collect();
+        let archive_unread = self.archive_unread();
         if let Some(ui) = self.ui.upgrade() {
+            ui.set_tag_hits(ModelRc::new(VecModel::from(tag_items)));
+            plugins::fill_dock(&ui, archive_unread);
             ui.set_show_archive(self.show_archive);
             folders::refresh_tabs(&ui, &self.dialogs);
             ui.set_archived_count(archived as i32);
             let n = archived as i64;
             ui.set_archived_label(trn!("{n} chat", "{n} chats", n).into());
         }
+    }
+
+    /// Unread messages in archived chats (the dock's archive button).
+    pub(crate) fn archive_unread(&self) -> i32 {
+        self.dialogs.iter().filter(|d| d.archived && !d.muted).map(|d| d.unread.max(0)).sum()
     }
 
     fn read_outbox(&self) -> i32 {

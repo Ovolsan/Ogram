@@ -388,6 +388,69 @@ async fn read_body(
     Ok(())
 }
 
+/// One HTTPS request for a plugin (`ogram.http`): `method` to `url` with
+/// `headers` and `body`, through the user's proxy. Answers the status and
+/// the body as text (at most 4 MB); redirects are not followed.
+pub async fn request(
+    proxy: &ProxyConfig,
+    method: &str,
+    url: &str,
+    headers: &[(String, String)],
+    body: &str,
+) -> Result<(u16, String), UiError> {
+    let method = method.to_ascii_uppercase();
+    if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE") {
+        return Err(UiError::new("HTTP_FAILED", "unknown method"));
+    }
+    let (host, path) = split_url(url).ok_or_else(|| UiError::new("HTTP_FAILED", "only https:// addresses"))?;
+    let clean = |t: &str| !t.contains(['\r', '\n']);
+    if !clean(&path) || headers.iter().any(|(k, v)| !clean(k) || !clean(v) || k.is_empty()) {
+        return Err(UiError::new("HTTP_FAILED", "bad header"));
+    }
+    let tcp = tcp(proxy, &host).await?;
+    let name = ServerName::try_from(host.clone()).map_err(|e| UiError::new("HTTP_FAILED", e.to_string()))?;
+    let mut tls = TlsConnector::from(crate::proxy_ws::tls_config()).connect(name, tcp).await?;
+    let mut request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Ogram/{}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        env!("CARGO_PKG_VERSION"),
+        body.len()
+    );
+    for (k, v) in headers {
+        if k.eq_ignore_ascii_case("host") || k.eq_ignore_ascii_case("content-length") || k.eq_ignore_ascii_case("connection") {
+            continue;
+        }
+        request.push_str(&format!("{k}: {v}\r\n"));
+    }
+    request.push_str("\r\n");
+    tls.write_all(request.as_bytes()).await?;
+    tls.write_all(body.as_bytes()).await?;
+    let header = read_header(&mut tls).await?;
+    let status = header
+        .lines()
+        .next()
+        .and_then(|l| l.split_whitespace().nth(1))
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or_else(|| UiError::new("HTTP_FAILED", "not an HTTP answer"))?;
+    let field = |name: &str| {
+        header.lines().skip(1).find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.trim().eq_ignore_ascii_case(name).then(|| v.trim().to_owned())
+        })
+    };
+    let length = field("content-length").and_then(|v| v.parse().ok());
+    let chunked = field("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+    let mut answer = Vec::new();
+    read_body(Box::new(tls), length, chunked, |piece| {
+        if answer.len() + piece.len() > MAX_SMALL {
+            return Err(UiError::new("HTTP_FAILED", "the answer is too large"));
+        }
+        answer.extend_from_slice(piece);
+        Ok(())
+    })
+    .await?;
+    Ok((status, String::from_utf8_lossy(&answer).into_owned()))
+}
+
 /// A small answer (JSON, the sums file) in memory.
 async fn get_small(proxy: &ProxyConfig, url: &str) -> Result<Vec<u8>, UiError> {
     let (stream, length, chunked) = open(proxy, url).await?;

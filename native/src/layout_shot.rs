@@ -662,7 +662,81 @@ fn ogram_shot() {
     }])));
     ui.set_drawer_open(true);
     save(&window, width, height, &dir.join("ogram-drawer.png"));
+    // The drawer dock plugin: four buttons at the bottom.
+    let dock = |id: &str, icon: &str, badge: i32, on: bool| crate::DockButton {
+        id: id.into(),
+        title: id.into(),
+        icon: icon.into(),
+        badge,
+        on,
+    };
+    ui.set_dock_items(ModelRc::new(VecModel::from(vec![
+        dock("archive", "M4 5h16v4H4zM5 9v10h14V9M10 13h4", 7, false),
+        dock("saved", "M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z", 0, false),
+        dock("ghost", "M12 3a7 7 0 0 0-7 7v11l2.3-2 2.4 2 2.3-2 2.3 2 2.4-2 2.3 2V10a7 7 0 0 0-7-7zM9.5 10h.01M14.5 10h.01", 0, true),
+        dock("recent", "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", 0, false),
+    ])));
+    ui.set_dock_hide(crate::DockHide { archive: true, saved: true, ghost: true, ..Default::default() });
+    save(&window, width, height, &dir.join("ogram-dock.png"));
     ui.set_drawer_open(false);
+    ui.set_dock_items(ModelRc::default());
+    ui.set_dock_hide(crate::DockHide::default());
+
+    // Recent chats: the clock next to the paper clip and its list.
+    ui.set_composer_buttons(ModelRc::new(VecModel::from(vec![crate::ComposerButton {
+        plugin: "recent_chats".into(),
+        id: "recent".into(),
+        title: "Последние чаты".into(),
+        icon: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z".into(),
+    }])));
+    let picks: Vec<DialogItem> = (0..6)
+        .map(|i| DialogItem { title: format!("Недавний чат {i}").into(), initial: "Н".into(), preview: "Сообщение".into(), unread: i, ..Default::default() })
+        .collect();
+    ui.set_chatpick_title("Последние чаты".into());
+    ui.set_chatpick_items(ModelRc::new(VecModel::from(picks)));
+    ui.set_chatpick_open(true);
+    save(&window, width, height, &dir.join("ogram-recent.png"));
+    ui.set_chatpick_open(false);
+
+    // Chat tags: the editor and the search.
+    ui.set_prompt_title("Теги: Чат 3".into());
+    ui.set_prompt_note("Один тег на строку. Пустой список удаляет все теги чата.\nУже есть: дача, работа".into());
+    ui.set_prompt_value("дача\nсоседи\nвода".into());
+    ui.set_prompt_ok("Сохранить".into());
+    ui.set_prompt_multiline(true);
+    ui.set_prompt_open(true);
+    save(&window, width, height, &dir.join("ogram-tags-edit.png"));
+    ui.set_prompt_open(false);
+    ui.set_dialog_query("дач".into());
+    ui.set_tag_hits(ModelRc::new(VecModel::from(
+        (0..6)
+            .map(|i| crate::TagHit {
+                title: format!("СНТ Берёзка {i}").into(),
+                note: "#дача #соседи".into(),
+                initial: "С".into(),
+                avatar: true,
+                ..Default::default()
+            })
+            .collect::<Vec<_>>(),
+    )));
+    save(&window, width, height, &dir.join("ogram-tags-search.png"));
+    ui.set_dialog_query("".into());
+    ui.set_tag_hits(ModelRc::default());
+
+    // The summary of new messages.
+    ui.set_textview_title("Сводка: Рабочий чат (120 сообщ.)".into());
+    ui.set_textview_body("• Договорились перенести созвон на пятницу, 11:00.\n• Иван просит прислать отчёт до четверга.\n\nТребует внимания\n• Вопрос к вам от Марии про счёт.".into());
+    ui.set_textview_open(true);
+    save(&window, width, height, &dir.join("ogram-summary.png"));
+    ui.set_textview_open(false);
+
+    // Best gallery: the send window with its three buttons.
+    ui.set_send_items(ModelRc::new(VecModel::from(vec![crate::SendItem { name: "IMG_0001.jpg".into(), size: "2,4 МБ".into(), ..Default::default() }])));
+    ui.set_send_count(1);
+    ui.set_send_trash(true);
+    ui.set_send_open(true);
+    save(&window, width, height, &dir.join("ogram-gallery.png"));
+    ui.set_send_open(false);
 
     let (items, ghost) = crate::plugins::shot_models("ghost");
     ui.set_plugin_items(ModelRc::new(VecModel::from(items)));
