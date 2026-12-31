@@ -19,7 +19,44 @@ pub(crate) enum Compose {
     Edit(i32),
 }
 
+thread_local! {
+    /// The text last selected with the mouse in a message: (chat, message, text).
+    static SELECTION: std::cell::RefCell<Option<(i64, i32, String)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A message's text field reported its selection (byte offsets).
+fn message_selected(id: i32, text: SharedString, anchor: i32, cursor: i32) {
+    let (a, b) = (anchor.min(cursor).max(0) as usize, anchor.max(cursor).max(0) as usize);
+    let text = text.as_str();
+    let picked = (a < b && b <= text.len() && text.is_char_boundary(a) && text.is_char_boundary(b)).then(|| text[a..b].to_owned());
+    let chat = crate::with_app(|app| app.chat).flatten().unwrap_or(0);
+    SELECTION.with(|s| *s.borrow_mut() = picked.map(|t| (chat, id, t)));
+}
+
+/// The selected part of message `id`, if any (in the open chat).
+pub(crate) fn selection_of(id: Option<i32>) -> Option<String> {
+    let chat = crate::with_app(|app| app.chat).flatten().unwrap_or(0);
+    SELECTION.with(|s| {
+        s.borrow()
+            .as_ref()
+            .filter(|(c, m, _)| *c == chat && id.is_none_or(|id| id == *m))
+            .map(|(_, _, t)| t.clone())
+    })
+}
+
+/// Ctrl+C or "Копировать выделенное": the selected text to the clipboard.
+fn copy_selection() -> bool {
+    let Some(text) = selection_of(None) else { return false };
+    if let Some(ui) = ui() {
+        ui.invoke_copy_text(text.into());
+    }
+    crate::menus::toast(tr!("Text copied"));
+    true
+}
+
 pub fn wire(window: &AppWindow) {
+    window.on_message_selected(message_selected);
+    window.on_copy_selection(copy_selection);
     window.on_bar_cancel(cancel_compose);
     window.on_send_text(send_text);
     window.on_schedule_cancel(|| {
@@ -63,6 +100,14 @@ pub(crate) fn message_action(id: i32, name: SharedString) {
     };
     match name.as_str() {
         "reply" => start_reply(&row),
+        "copy-selection" => {
+            if let Some(text) = selection_of(Some(row.id)) {
+                if let Some(ui) = ui() {
+                    ui.invoke_copy_text(text.into());
+                }
+                crate::menus::toast(tr!("Text copied"));
+            }
+        }
         "copy" => {
             if let Some(ui) = ui() {
                 ui.invoke_copy_text(row.text.as_str().into());

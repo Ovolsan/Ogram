@@ -138,6 +138,9 @@ pub fn wire(ui: &AppWindow) {
         if m.kind == "photo" && m.playable {
             items.push(entry("copy-image", &tr!("Copy Image"), COPY));
         }
+        if crate::messages::selection_of(Some(m.id)).is_some() {
+            items.push(entry("copy-selection", &tr!("Copy Selected"), COPY));
+        }
         if !m.text.is_empty() {
             items.push(entry("copy", &tr!("Copy Text"), COPY));
             items.push(entry("select", &tr!("Select Text"), SELECT));

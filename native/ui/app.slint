@@ -1813,6 +1813,8 @@ component MessageView inherits VerticalLayout {
     // TextInput per bubble made rows several times costlier to create while
     // scrolling (stalls up to 165 ms, against ~20 ms with Text).
     in property <bool> selecting;
+    // The selected part of the text: (message, text, anchor, cursor) in bytes.
+    callback selected(int, string, int, int);
     // With a mouse, plain text is selectable at once (drag, double click,
     // Ctrl+C); rich text through "Выделить текст" or a double click.
     property <bool> plain-select: !root.m.linked && !Input.touch && !root.select-mode && root.m.blocks.length == 0;
@@ -2176,6 +2178,12 @@ component MessageView inherits VerticalLayout {
                         text: root.m.text;
                         read-only: true;
                         single-line: true;
+                        changed cursor-position-byte-offset => {
+                            root.selected(root.m.id, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                        }
+                        changed anchor-position-byte-offset => {
+                            root.selected(root.m.id, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                        }
                         color: root.m.outgoing ? Theme.text-out : Theme.text;
                         font-size: 15.5px * Theme.scale;
                         selection-background-color: #4a7bb7;
@@ -2215,6 +2223,12 @@ component MessageView inherits VerticalLayout {
                     text: root.m.text;
                     read-only: true;
                     single-line: false;
+                    changed cursor-position-byte-offset => {
+                        root.selected(root.m.id, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                    }
+                    changed anchor-position-byte-offset => {
+                        root.selected(root.m.id, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                    }
                     wrap: word-wrap;
                     color: root.m.outgoing ? Theme.text-out : Theme.text;
                     font-size: 15.5px * Theme.scale;
@@ -4765,6 +4779,10 @@ export component AppWindow inherits Window {
     callback join-chat();
     // The one message whose text is selectable right now (see MessageView).
     in-out property <int> selecting-id: -1;
+    // A message's text was selected with the mouse; copy-selection copies it
+    // (false when nothing is selected).
+    callback message-selected(int, string, int, int);
+    callback copy-selection() -> bool;
     in property <bool> chat-muted;
     callback toggle-mute();
 
@@ -5333,6 +5351,32 @@ export component AppWindow inherits Window {
             // one) or as a control character (U+0016 on some systems): Slint's
             // text fields know only the Latin letters, so the key is sent again
             // as its Latin letter.
+            // Copy, cut, paste and select all in the message field, in any
+            // layout, without going through Slint's own key matching.
+            if ((event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt && !event.modifiers.shift && composer.has-focus) {
+                if (event.text == "c" || event.text == "C" || event.text == "с" || event.text == "С" || event.text == "\u{3}") {
+                    composer.copy();
+                    return accept;
+                }
+                if (event.text == "x" || event.text == "X" || event.text == "ч" || event.text == "Ч") {
+                    composer.cut();
+                    return accept;
+                }
+                if (event.text == "v" || event.text == "V" || event.text == "м" || event.text == "М") {
+                    if (!root.paste-files()) {
+                        composer.paste();
+                    }
+                    return accept;
+                }
+                if (event.text == "a" || event.text == "A" || event.text == "ф" || event.text == "Ф" || event.text == "\u{1}") {
+                    composer.select-all();
+                    return accept;
+                }
+            }
+            // Ctrl+C with text selected in a message.
+            if ((event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt && !composer.has-focus && (event.text == "c" || event.text == "C" || event.text == "с" || event.text == "С" || event.text == "\u{3}") && root.copy-selection()) {
+                return accept;
+            }
             if ((event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt && root.latin-shortcut(event.text)) {
                 return accept;
             }
@@ -6576,10 +6620,9 @@ export component AppWindow inherits Window {
                         property <length> column-width: root.bm-wide ? self.visible-width : min(Theme.column, self.visible-width);
                         // The widest bubble; Rust wraps reaction chips to it.
                         property <length> bubble-max: min(520px * Theme.scale, (self.column-width - 32px * Theme.scale) * 0.74);
-                        // A wide bubble: the column minus the side padding and the tail.
-                        // Best messages: 8 px from each edge, nothing kept for a tail in
-                        // the Best theme (it has none).
-                        property <length> bubble-full: max(self.bubble-max, self.column-width - 2 * self.side - (Theme.best ? 0px : 10px));
+                        // A wide bubble: the whole width of the chat, edge to edge
+                        // (wide messages plugin), with no room kept for a tail.
+                        property <length> bubble-full: max(self.bubble-max, self.column-width - 2 * self.side);
                         // What a wide bubble may take; Rust sizes reactions and pictures to it.
                         property <length> bubble-wide: root.bm-wide ? self.bubble-full : self.bubble-max;
                         init => {
@@ -6588,7 +6631,7 @@ export component AppWindow inherits Window {
                         changed bubble-wide => {
                             root.reaction-width(self.bubble-wide);
                         }
-                        property <length> side: root.bm-wide ? 8px : (self.visible-width - self.column-width) / 2 + 16px * Theme.scale;
+                        property <length> side: root.bm-wide ? 0px : (self.visible-width - self.column-width) / 2 + 16px * Theme.scale;
                         for m[index] in root.messages: rowbox := Rectangle {
                             height: row.preferred-height;
                             // A picked row is tinted across the whole width, as in Telegram.
@@ -6647,6 +6690,9 @@ export component AppWindow inherits Window {
                                         root.zoom-ui(dy);
                                     }
                                     selecting: root.selecting-id == m.id;
+                                    selected(id, text, anchor, cursor) => {
+                                        root.message-selected(id, text, anchor, cursor);
+                                    }
                                     stop-select => {
                                         root.selecting-id = -1;
                                     }

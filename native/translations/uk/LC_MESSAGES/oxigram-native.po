@@ -2664,3 +2664,6 @@ msgid_plural "{n} files moved to the Recycle Bin"
 msgstr[0] "{n} файл переміщено до кошика"
 msgstr[1] "{n} файли переміщено до кошика"
 msgstr[2] "{n} файлів переміщено до кошика"
+
+msgid "Copy Selected"
+msgstr "Копіювати виділене"

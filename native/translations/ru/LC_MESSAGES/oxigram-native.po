@@ -2664,3 +2664,6 @@ msgid_plural "{n} files moved to the Recycle Bin"
 msgstr[0] "{n} файл перемещён в корзину"
 msgstr[1] "{n} файла перемещены в корзину"
 msgstr[2] "{n} файлов перемещены в корзину"
+
+msgid "Copy Selected"
+msgstr "Копировать выделенное"

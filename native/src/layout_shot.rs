@@ -12,9 +12,23 @@ use crate::{AppWindow, DialogItem, ProfileLine};
 
 struct Offscreen(Rc<MinimalSoftwareWindow>);
 
+thread_local! {
+    static CLIPBOARD: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
 impl Platform for Offscreen {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
         Ok(self.0.clone())
+    }
+
+    fn set_clipboard_text(&self, text: &str, clipboard: slint::platform::Clipboard) {
+        if clipboard == slint::platform::Clipboard::DefaultClipboard {
+            CLIPBOARD.with(|c| *c.borrow_mut() = text.to_owned());
+        }
+    }
+
+    fn clipboard_text(&self, clipboard: slint::platform::Clipboard) -> Option<String> {
+        (clipboard == slint::platform::Clipboard::DefaultClipboard).then(|| CLIPBOARD.with(|c| c.borrow().clone()))
     }
 }
 
@@ -777,4 +791,81 @@ fn ogram_shot() {
     ui.set_settings_page("modules".into());
     ui.set_settings_open(true);
     save(&window, width, height, &dir.join("ogram-modules.png"));
+}
+
+/// Keys in the composer: Ctrl+A in both layouts, typing over the selection
+/// and Ctrl+Z, as the window delivers them.
+#[test]
+#[ignore]
+fn composer_keys() {
+    use slint::platform::{Key, WindowEvent};
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.set_stage("ready".into());
+    ui.set_chat_open(true);
+    ui.set_chat_can_post(true);
+    window.set_size(slint::PhysicalSize::new(1100, 760));
+    let weak = ui.as_weak();
+    ui.on_latin_shortcut(move |text| {
+        let Some(latin) = crate::latin_shortcut(&text) else { return false };
+        let weak = weak.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let text = slint::SharedString::from(latin);
+            ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+        });
+        true
+    });
+    ui.show().unwrap();
+    window.draw_if_needed(|_| {});
+    ui.invoke_focus_composer();
+    let w = ui.window();
+    let key = |t: &str| {
+        w.dispatch_event(WindowEvent::KeyPressed { text: t.into() });
+        w.dispatch_event(WindowEvent::KeyReleased { text: t.into() });
+    };
+    let ctrl = |t: &str| {
+        let c: slint::SharedString = Key::Control.into();
+        w.dispatch_event(WindowEvent::KeyPressed { text: c.clone() });
+        key(t);
+        // The re-sent Latin key comes on the next turn, with Ctrl still held.
+        slint::platform::update_timers_and_animations();
+        w.dispatch_event(WindowEvent::KeyReleased { text: c });
+    };
+    for ch in ["п", "р", "и", "в", "е", "т"] {
+        key(ch);
+    }
+    println!("typed: {:?}", ui.get_composer_text());
+    ctrl("a");
+    key("x");
+    println!("after Ctrl+A, x: {:?}", ui.get_composer_text());
+    ctrl("z");
+    println!("after Ctrl+Z: {:?}", ui.get_composer_text());
+    ctrl("ф");
+    key("y");
+    assert_eq!(ui.get_composer_text(), "y");
+    // Copy and paste in the Russian layout.
+    ui.on_paste_files(|| false);
+    for ch in ["a", "b"] {
+        key(ch);
+    }
+    ctrl("ф");
+    ctrl("с");
+    assert_eq!(CLIPBOARD.with(|c| c.borrow().clone()), "yab");
+    key(&slint::SharedString::from(Key::End));
+    ctrl("м");
+    assert_eq!(ui.get_composer_text(), "yabyab");
+    ctrl("a");
+    ctrl("x");
+    assert_eq!(ui.get_composer_text(), "");
+    ctrl("v");
+    assert_eq!(ui.get_composer_text(), "yabyab");
+    // The right Ctrl alone pastes nothing.
+    let right: slint::SharedString = Key::ControlR.into();
+    w.dispatch_event(WindowEvent::KeyPressed { text: right.clone() });
+    slint::platform::update_timers_and_animations();
+    w.dispatch_event(WindowEvent::KeyReleased { text: right });
+    assert_eq!(ui.get_composer_text(), "yabyab");
 }
